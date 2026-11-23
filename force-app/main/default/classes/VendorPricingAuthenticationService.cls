@@ -222,8 +222,9 @@ public with sharing class VendorPricingAuthenticationService {
                     hasCredential = true;
                 } else if (fieldCode == 'AUTH_CONSTANT' && String.isNotBlank(reference) && !reference.contains('{!')) {
                     result.requestFields.put(path, reference);
-                } else if (endpoint.Operation__c == REFRESH_OPERATION && String.isBlank(reference) &&
+                } else if (endpoint.Operation__c == REFRESH_OPERATION &&
                     (fieldCode == ACCESS_CODE || fieldCode == REFRESH_CODE) &&
+                    (String.isBlank(reference) || fieldCode.equals(reference.trim())) &&
                     !result.requestTokenPaths.containsKey(fieldCode)) {
                     result.requestTokenPaths.put(fieldCode, path);
                 } else {

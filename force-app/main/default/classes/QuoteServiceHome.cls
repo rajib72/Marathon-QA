@@ -118,21 +118,33 @@ q.CoverageLevel = responseMap.get(key).get('CoverageLevel');
 String coverage = q.CoverageLevel;
 
 // Determine the only coverage level permitted for the requested state.
-String expectedCoverage = getExpectedCoverageLevel(req.OriginalState);
+String expectedCoverage = getExpectedCoverageLevel(
+    req.OriginalState,
+    clientConfig
+);
 
-if (String.isBlank(coverage) ||
-    !coverage.trim().equalsIgnoreCase(expectedCoverage)) {
 
+Boolean isM2MProduct =
+    q.Product != null &&
+    q.Product.toUpperCase().contains('M2M');
+
+if (
+    String.isBlank(coverage) ||
+    (!isM2MProduct &&
+     !coverage.trim().equalsIgnoreCase(expectedCoverage))
+) {
     System.debug(
         'Skipping quote due to state-based coverage validation. ' +
         'Client = ' + req.Client +
         ', OriginalState = ' + req.OriginalState +
         ', Actual Coverage = ' + coverage +
-        ', Expected Coverage = ' + expectedCoverage
+        ', Expected Coverage = ' + expectedCoverage +
+        ', Is M2M = ' + isM2MProduct
     );
 
     continue;
 }
+
 
 
 /*************** QUOTE FILTER DEBUG START ***************/
@@ -471,8 +483,10 @@ public static List<HWQuote> getQuotesForInternalRequest(
         RestContext.response = previousResponse;
     }
 }
-private static String getExpectedCoverageLevel(String originalState) {
-
+private static String getExpectedCoverageLevel(
+    String originalState,
+    Quote_Client_Config__mdt config
+) {
     if (String.isBlank(originalState)) {
         throw new HWValidationException(
             'OriginalState is required.'
@@ -481,6 +495,35 @@ private static String getExpectedCoverageLevel(String originalState) {
 
     String state = originalState.trim().toUpperCase();
 
+    // First, check the client-specific metadata mapping.
+    if (config != null &&
+        String.isNotBlank(config.State_Coverage_Mapping__c)) {
+
+        for (String mapping :
+             config.State_Coverage_Mapping__c.split(';')) {
+
+            List<String> parts = mapping.split('=');
+
+            if (parts.size() == 2 &&
+                parts[0].trim().equalsIgnoreCase(state) &&
+                String.isNotBlank(parts[1])) {
+
+                String mappedCoverage = parts[1].trim();
+
+                System.debug(
+                    'State Coverage Mapping from CMDT: ' +
+                    'Client = ' + config.Client_Name__c +
+                    ', State = ' + state +
+                    ', Coverage = ' + mappedCoverage
+                );
+
+                return mappedCoverage;
+            }
+        }
+    }
+
+    // Preserve the existing behavior when no metadata
+    // mapping is configured for the requested state.
     if (state == 'FL') {
         return 'Superior FL';
     }
@@ -881,6 +924,12 @@ System.debug('==============================');
         'FINAL RATE MATRIX SELECTED = '
         + matrixName
     );
+    System.debug(
+    'RATE MATRIX GROUPING | Dealer Code = ' + key +
+    ' | RateSet = ' + rateSet +
+    ' | Coverage = ' + coverage +
+    ' | Matrix = ' + matrixName
+);
 
     if(!dealerCodeToMatrix.containsKey(matrixName)){
         dealerCodeToMatrix.put(
@@ -898,12 +947,27 @@ System.debug('==============================');
             SELECT Id, UniqueName, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND EndDateTime = NULL LIMIT 1)
             FROM CalculationMatrix WHERE UniqueName IN :dealerCodeToMatrix.keySet()
         ]){
-            if (matrix.CalculationMatrixVersions.isEmpty()) continue;
+            if (matrix.CalculationMatrixVersions.isEmpty()) {
+    System.debug(
+        'NO ACTIVE MATRIX VERSION FOUND | Matrix = ' +
+        matrix.UniqueName
+    );
+    continue;
+}
             String versionId = matrix.CalculationMatrixVersions[0].Id;
             
             List<CalculationMatrixRow> matrixRows = [
                 SELECT InputData, OutputData FROM CalculationMatrixRow WHERE CalculationMatrixVersionId = :versionId
             ];
+            System.debug(
+    'MATRIX VERSION CHECK | Matrix = ' + matrix.UniqueName +
+    ' | Version Id = ' + versionId +
+    ' | Total Rows = ' + matrixRows.size()
+);
+            System.debug(
+    'MATRIX ROW COUNT | Matrix = ' + matrix.UniqueName +
+    ' | Rows = ' + matrixRows.size()
+);
             
             for(String dealerCode : dealerCodeToMatrix.get(matrix.UniqueName)){
                 System.debug('********************************');
@@ -937,6 +1001,16 @@ String inputRes = input.get('ResidenceType') == null
         .toLowerCase();
                     String reqCoverage = coverage != null ? coverage.trim() : '';
                     String reqRes = residence != null ? residence.replace(' ','').toLowerCase() : '';
+                    System.debug(
+    'RATE ROW COMPARISON | DealerCode = ' + dealerCode +
+    ' | Matrix = ' + matrix.UniqueName +
+    ' | Matrix Coverage = [' + inputCoverage + ']' +
+    ' | Requested Coverage = [' + reqCoverage + ']' +
+    ' | Matrix Residence = [' + inputRes + ']' +
+    ' | Requested Residence = [' + reqRes + ']' +
+    ' | Coverage Match = ' + inputCoverage.equalsIgnoreCase(reqCoverage) +
+    ' | Residence Match = ' + inputRes.equalsIgnoreCase(reqRes)
+);
                     
                     if(inputCoverage.equalsIgnoreCase(reqCoverage) && inputRes.equalsIgnoreCase(reqRes)){
                         String matrixTerm = input.get('TermMonths') == null
@@ -990,6 +1064,12 @@ System.debug(
 
 System.debug('===== RATE MATRIX TERM CHECK END =====');
                 responseMapList.put(dealerCode, rowList);
+                System.debug(
+    'RESPONSE MAP LIST | Dealer Code = ' + dealerCode +
+    ' | Product = ' + responseMap.get(dealerCode).get('Product') +
+    ' | Coverage = ' + coverage +
+    ' | Matching Rows = ' + rowList.size()
+);
             }
         }
     }
@@ -1186,8 +1266,16 @@ System.debug(
                             .replace('S','')
                             .trim();
                     }
+                    System.debug('===== ALLOCATION AMOUNT CALCULATION =====');
+System.debug('Descriptor = ' + code.Descriptor__c);
+System.debug('Configured Allocation Amount = ' + code.Allocation_Amount__c);
+System.debug('Rate Row PremiumTax = ' + rateRow.get('PremiumTax'));
+System.debug('Rate Row Commission = ' + rateRow.get('Commission'));
+System.debug('==========================================');
                     
 Decimal allocationAmount = 0;
+
+
 
 if(code.Descriptor__c.equalsIgnoreCase('Premium Tax')){
 
@@ -1236,7 +1324,10 @@ if(String.isNotBlank(allocationAmountStr)){
     }
 }
 }
-
+System.debug('===== CALCULATED ALLOCATION AMOUNT =====');
+System.debug('Descriptor = ' + code.Descriptor__c);
+System.debug('Calculated Allocation Amount = ' + allocationAmount);
+System.debug('========================================');
 
 if(
     !code.Descriptor__c.equalsIgnoreCase('Seller Commission')
@@ -1253,6 +1344,7 @@ if(
 
     optionCost += allocationAmount;
 }
+System.debug('Running Total Allocation = ' + optionCost);
 
 System.debug(
     'MATCHED -> '
@@ -1288,6 +1380,11 @@ System.debug(
                     'BasePrice',
                     String.valueOf(finalDealerCost)
                 );
+                System.debug('===== UPDATED RATE ROW =====');
+System.debug('Dealer Code = ' + key);
+System.debug('Term = ' + rateRow.get('TermMonths'));
+System.debug('Updated BasePrice = ' + rateRow.get('BasePrice'));
+System.debug('================================');
             }
         }
     }
