@@ -12,6 +12,10 @@ public with sharing class ReRateLWCController {
         'coveragename', 'coveragelevel', 'coverage', 'coveragenameinput'
     };
 
+    private static final Set<String> DEALER_PROGRAM_ID_KEYS = new Set<String>{
+        'dealerprogramid', 'dealerprogramidc', 'dealerprogram'
+    };
+
     public class OptionItem implements Comparable {
         @AuraEnabled public String label { get; set; }
         @AuraEnabled public String value { get; set; }
@@ -39,7 +43,13 @@ public with sharing class ReRateLWCController {
 
     public class OptionSetResultWrapper {
         @AuraEnabled public String activeOptionSet { get; set; }
+        @AuraEnabled public String dealerProgramId { get; set; }
         @AuraEnabled public List<OptionItem> availableOptions { get; set; }
+    }
+
+    private class DealerLookupResult {
+        public String optionSet { get; set; }
+        public String dealerProgramId { get; set; }
     }
 
     public class ContractDataWrapper {
@@ -54,6 +64,7 @@ public with sharing class ReRateLWCController {
         @AuraEnabled public Datetime saleDate { get; set; }
         @AuraEnabled public String currentCoverageId { get; set; }
         @AuraEnabled public String currentCoverageName { get; set; }
+        @AuraEnabled public String currentDealerProgramId { get; set; }
         @AuraEnabled public String currentTermMonths { get; set; }
         @AuraEnabled public String currentTermMiles { get; set; }
         @AuraEnabled public String currentDeductible { get; set; }
@@ -74,6 +85,7 @@ public with sharing class ReRateLWCController {
                    Client__c,
                    Product__c,
                    Coverage_Level__c,
+                   Dealer_Program_Id__c,
                    Rate_Set__c,
                    Options_Sets__c,
                    Option_1__c,
@@ -143,15 +155,15 @@ public with sharing class ReRateLWCController {
         response.vehicleAge = saleYear - vehicleYear;
         response.saleDate = effectiveSaleDate;
 
-        /* --- AUTO-POPULATION FIELDS FROM EXISTING CONTRACT (COMMENTED OUT) ---
+        // Prepopulate all fields from the existing Contract
         response.saleMileage = policy.Vehicle_Mileage_at_Contract_Inception__c != null ? policy.Vehicle_Mileage_at_Contract_Inception__c : 0;
         response.currentCoverageId = policy.Coverage_Level__c != null ? String.valueOf(policy.Coverage_Level__c) : '';
         response.currentCoverageName = coverageName;
+        response.currentDealerProgramId = policy.Dealer_Program_Id__c != null ? policy.Dealer_Program_Id__c.trim() : '';
         response.currentTermMonths = policy.Contract_Term_Months__c != null ? String.valueOf(Integer.valueOf(policy.Contract_Term_Months__c)) : '';
         response.currentTermMiles = policy.Contract_Term_Mileage__c != null ? String.valueOf(Integer.valueOf(policy.Contract_Term_Mileage__c)) : '';
         response.currentDeductible = policy.Deductible__c != null ? String.valueOf(Integer.valueOf(policy.Deductible__c)) : '';
         response.currentOptions = policy.Option_1__c != null ? policy.Option_1__c : '';
-        ------------------------------------------------------------------------ */
 
         response.coverageOptions = fetchEligibleCoverageLevels(clientName, response.productName, coverageName);
 
@@ -206,12 +218,21 @@ public with sharing class ReRateLWCController {
     ) {
         OptionSetResultWrapper result = new OptionSetResultWrapper();
         result.activeOptionSet = defaultOptionSet != null ? defaultOptionSet.trim() : '';
+        result.dealerProgramId = '';
         result.availableOptions = new List<OptionItem>();
 
         if (String.isNotBlank(clientName) && String.isNotBlank(productName) && String.isNotBlank(coverageName)) {
-            String dealerMappedOptionSet = resolveOptionSetFromDealerLookup(clientName, productName, coverageName);
-            if (String.isNotBlank(dealerMappedOptionSet)) {
-                result.activeOptionSet = dealerMappedOptionSet;
+            DealerLookupResult dealerInfo = resolveDealerLookupDetails(
+                clientName,
+                productName,
+                coverageName,
+                effectiveCheck
+            );
+            if (String.isNotBlank(dealerInfo.optionSet)) {
+                result.activeOptionSet = dealerInfo.optionSet;
+            }
+            if (String.isNotBlank(dealerInfo.dealerProgramId)) {
+                result.dealerProgramId = dealerInfo.dealerProgramId;
             }
         }
 
@@ -282,18 +303,42 @@ public with sharing class ReRateLWCController {
         return result;
     }
 
-    private static String resolveOptionSetFromDealerLookup(String clientName, String productName, String coverageName) {
+    private static DealerLookupResult resolveDealerLookupDetails(
+        String clientName,
+        String productName,
+        String coverageName,
+        Datetime effectiveCheck
+    ) {
+        DealerLookupResult lookupResult = new DealerLookupResult();
+        lookupResult.optionSet = '';
+        lookupResult.dealerProgramId = '';
+
+        Datetime checkDate = effectiveCheck != null ? effectiveCheck : Datetime.now();
+
         List<CalculationMatrixVersion> dealerVersions = [
             SELECT Id
             FROM CalculationMatrixVersion
             WHERE (CalculationMatrix.UniqueName = 'Dealer_Code_Lookup' OR CalculationMatrix.Name = 'Dealer_Code_Lookup')
             AND IsEnabled = true
+            AND StartDateTime <= :checkDate
+            AND (EndDateTime = null OR EndDateTime >= :checkDate)
             ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
             LIMIT 1
         ];
 
         if (dealerVersions.isEmpty()) {
-            return '';
+            dealerVersions = [
+                SELECT Id
+                FROM CalculationMatrixVersion
+                WHERE (CalculationMatrix.UniqueName = 'Dealer_Code_Lookup' OR CalculationMatrix.Name = 'Dealer_Code_Lookup')
+                AND IsEnabled = true
+                ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+                LIMIT 1
+            ];
+        }
+
+        if (dealerVersions.isEmpty()) {
+            return lookupResult;
         }
 
         String targetClient = decodeEntities(clientName).trim().toLowerCase();
@@ -301,7 +346,7 @@ public with sharing class ReRateLWCController {
         String targetCoverage = decodeEntities(coverageName).trim().toLowerCase();
 
         for (CalculationMatrixRow row : [
-            SELECT Id, OutputData
+            SELECT Id, InputData, OutputData
             FROM CalculationMatrixRow
             WHERE CalculationMatrixVersionId = :dealerVersions[0].Id
         ]) {
@@ -313,14 +358,21 @@ public with sharing class ReRateLWCController {
             String rowCov = outMap.get('CoverageLevel') != null ? decodeEntities(String.valueOf(outMap.get('CoverageLevel'))).trim().toLowerCase() : '';
 
             if (rowClient == targetClient && rowProduct == targetProduct && rowCov == targetCoverage) {
-                String foundOptionSet = extractRawByNormalizedKey(outMap, OPTION_SET_KEYS);
-                if (String.isNotBlank(foundOptionSet)) {
-                    return foundOptionSet;
+                lookupResult.optionSet = extractRawByNormalizedKey(outMap, OPTION_SET_KEYS);
+
+                if (String.isNotBlank(row.InputData)) {
+                    Map<String, Object> inMap = (Map<String, Object>) JSON.deserializeUntyped(row.InputData);
+                    lookupResult.dealerProgramId = extractByNormalizedKey(inMap, DEALER_PROGRAM_ID_KEYS);
                 }
+                if (String.isBlank(lookupResult.dealerProgramId)) {
+                    lookupResult.dealerProgramId = extractByNormalizedKey(outMap, DEALER_PROGRAM_ID_KEYS);
+                }
+
+                break;
             }
         }
 
-        return '';
+        return lookupResult;
     }
 
     private static Id resolveActiveMatrixVersionId(String tableName, String coverageName, Datetime effectiveCheck) {

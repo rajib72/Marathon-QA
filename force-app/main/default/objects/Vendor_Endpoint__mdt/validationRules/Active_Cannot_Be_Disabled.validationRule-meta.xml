@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Cannot_Be_Disabled</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Active__c,
+    ISPICKVAL(
+        Invocation_Policy__c,
+        &quot;DISABLED&quot;
+    )
+)</errorConditionFormula>
+    <errorMessage>An active endpoint cannot have Invocation Policy set to Disabled.</errorMessage>
+</ValidationRule>

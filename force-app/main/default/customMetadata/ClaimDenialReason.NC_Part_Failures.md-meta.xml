@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>NC Part Failures</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 3. Any parts not listed under covered parts. Examples of parts not covered are: battery, brake drums,
+disc brake rotors, brake linings and disc brake caliper pads, shock absorbers, bolts, nuts, fasteners, standard transmission
+clutch assembly, and manual and hydraulic linkages. Passive or active safety and restraint systems and any
+sensors/components related to the operations of these systems. All electric powered or hybrid fuel parts including, but not
+limited to: electric fuel cells, regenerative braking systems or electronic memory systems.</value>
+    </values>
+</CustomMetadata>

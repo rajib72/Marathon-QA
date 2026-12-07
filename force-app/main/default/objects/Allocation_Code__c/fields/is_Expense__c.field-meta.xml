@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>is_Expense__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Indicates whether the Allocation is an expense</description>
+    <label>Expense</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

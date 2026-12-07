@@ -63,7 +63,7 @@ private class NotificationOutboxServiceTest {
             result.insertedCount
         );
 
-        Customer_Notification_Outbox__c outboxRecord = [
+        Notification_Outbox__c outboxRecord = [
             SELECT
                 Event_Code__c,
                 Event_Key__c,
@@ -71,7 +71,7 @@ private class NotificationOutboxServiceTest {
                 Status__c,
                 Old_Value__c,
                 New_Value__c
-            FROM Customer_Notification_Outbox__c
+            FROM Notification_Outbox__c
             WHERE Event_Key__c = :request.eventKey
             LIMIT 1
         ];
@@ -167,7 +167,7 @@ private class NotificationOutboxServiceTest {
             1,
             [
                 SELECT COUNT()
-                FROM Customer_Notification_Outbox__c
+                FROM Notification_Outbox__c
                 WHERE Event_Key__c = :request.eventKey
             ]
         );
@@ -224,12 +224,12 @@ private class NotificationOutboxServiceTest {
             result.insertedCount
         );
 
-        Customer_Notification_Outbox__c outboxRecord = [
+        Notification_Outbox__c outboxRecord = [
             SELECT
                 Status__c,
                 Failure_Type__c,
                 Error_Message__c
-            FROM Customer_Notification_Outbox__c
+            FROM Notification_Outbox__c
             WHERE Event_Key__c = :request.eventKey
             LIMIT 1
         ];

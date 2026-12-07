@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Heap_Used_MB__c</fullName>
+    <description>Apex memory in use just before the call to Claude, in MB (limit 12 MB). Used to find how large a file can safely be read and tune Max File Size (MB) on the Estimate Extraction Setting.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Memory used to read this file, in MB (limit 12).</inlineHelpText>
+    <label>Heap Used (MB)</label>
+    <precision>4</precision>
+    <required>false</required>
+    <scale>1</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

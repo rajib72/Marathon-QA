@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MinLength_Requires_MaxLength</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    NOT(ISBLANK(Minimum_Length__c)),
+    ISBLANK(Maximum_Length__c)
+)</errorConditionFormula>
+    <errorMessage>Maximum Length is required when Minimum Length is specified.</errorMessage>
+</ValidationRule>

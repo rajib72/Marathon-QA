@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>M2M_Funding_Must_Match_Dealer_Cost</fullName>
+    <active>true</active>
+    <description>Validation for M2M contracts to verify that the Funded Amount imported matches the contract&apos;s Dealer Cost.</description>
+    <errorConditionFormula>AND(
+Contract__r.Contract_Term_Months__c = 1,
+Funded_Amount__c &lt;&gt; Contract__r.Net_Dealer_Cost__c,
+Contract__r.Product__c &lt;&gt; &quot;Health CAR&quot;
+)</errorConditionFormula>
+    <errorMessage>Funding rejected: For month to month contracts, the Funded Amount must equal the Contract Net Dealer Cost.</errorMessage>
+</ValidationRule>

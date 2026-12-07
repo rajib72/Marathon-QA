@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Payee_Type__c</fullName>
+    <description>The Payee&apos;s company type, which is different than their Account Record Type (if they have an Account)</description>
+    <label>Payee Type</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Company</fullName>
+                <default>false</default>
+                <label>Company</label>
+            </value>
+            <value>
+                <fullName>Dealer Reserve</fullName>
+                <default>false</default>
+                <label>Dealer Reserve</label>
+            </value>
+            <value>
+                <fullName>Insurance Carrier</fullName>
+                <default>false</default>
+                <label>Insurance Carrier</label>
+            </value>
+            <value>
+                <fullName>Integration Partner</fullName>
+                <default>false</default>
+                <label>Integration Partner</label>
+            </value>
+            <value>
+                <fullName>Other Account</fullName>
+                <default>false</default>
+                <label>Other Account</label>
+            </value>
+            <value>
+                <fullName>Selling Agent</fullName>
+                <default>false</default>
+                <label>Selling Agent</label>
+            </value>
+            <value>
+                <fullName>Selling Dealer</fullName>
+                <default>false</default>
+                <label>Selling Dealer</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

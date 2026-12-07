@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Prevent_ROPs_For_Non_Cancelled_Contracts</fullName>
+    <active>false</active>
+    <description>Prevents the validation from triggering when the related Contract Status is Active, Expired, or In Waiting.</description>
+    <errorConditionFormula>OR(
+ISPICKVAL(Contract__r.Status, &quot;Active&quot;),
+ISPICKVAL(Contract__r.Status, &quot;Expired&quot;),
+ISPICKVAL(Contract__r.Status, &quot;In Waiting&quot;),
+ISPICKVAL(Contract__r.Cancel_Code__c,&quot;04 ROP REQUEST&quot;)
+)</errorConditionFormula>
+    <errorMessage>ROPs cannot be created on Active, Expired, or In Waiting Contracts.</errorMessage>
+</ValidationRule>

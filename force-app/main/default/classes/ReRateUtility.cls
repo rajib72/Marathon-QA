@@ -28,6 +28,11 @@ global class ReRateUtility implements Callable {
         else if (methodName.equals('reRateContract')){
             reRateContract(input, outMap, options);
         }
+        //Recalculate retail cost
+        else if (methodName.equals('recalculateRetailCost')){
+            recalculateRetailCost(input, outMap, options);
+        }
+        //--
         else if (methodName.equals('coverageLevelOptions')){
             coverageLevelOptions(input, outMap);
         }
@@ -50,6 +55,19 @@ global class ReRateUtility implements Callable {
         populateSurchargeSetDetails(input, outMap, options);
         populateAllocationCosts(input, outMap, options);
         calculateNewDealerCost(input, outMap, options);
+        
+        System.debug('RETAIL CHECKBOX - OPTIONS MAP: ' + JSON.serialize(options));
+        System.debug('RETAIL CHECKBOX - INPUT MAP: ' + JSON.serialize(input));
+        //Read Retail Cost checkbox value
+        Object retailCheckboxValue =
+            options.get('IncludeRetailCostInRecalculation');
+        
+        Boolean includeRetailCost =
+            retailCheckboxValue != null &&
+            String.valueOf(retailCheckboxValue).equalsIgnoreCase('true');
+        
+        System.debug('Include Retail Cost checkbox: ' + includeRetailCost);
+        //--
     }
     
     //Method return a list of all coverage level to be mapped on picklist field on omnistudio UI.
@@ -305,6 +323,9 @@ global class ReRateUtility implements Callable {
                         }
                     }  
                 }
+                System.debug('@@@DEBUG: options: ' + JSON.serialize(optionList));
+                System.debug('@@@DEBUG: optionCost: ' + optionCost);
+
                 // Assign the Option Cost to Options_Cost__c 
                 if(!optionList.isEmpty() && optionCost > 0){
                     contractMap.put('Options_Cost__c', optionCost);
@@ -347,7 +368,9 @@ global class ReRateUtility implements Callable {
             if(coverageLevelIdSet != NULL && !coverageLevelIdSet.isEmpty()){
                 coverageLevelMap = new Map<Id, Coverage_Level__c>([Select Id, Name from Coverage_Level__c WHERE ID IN  : coverageLevelIdSet]);
             }
-            
+            //Added for MTR3-57
+            String combinedSurcharges = '';
+            //-
             if(!vinNumbers.isEmpty()) {
                 Map<String, String> driveTrainMapper = UtilityClass.getDriveTrainValue();
                 vinDetails = VinUtility.getVinDetails(vinNumbers); 
@@ -356,7 +379,7 @@ global class ReRateUtility implements Callable {
                 if(vinDetails.size() > 0) {
                     
                     String vin = String.valueOf(contractMap.get('VIN__c'));
-                    String combinedSurcharges = '';
+                    //String combinedSurcharges = '';
                     //getting all the surcharge names as per the rules mentioned in MRT-393
                    /* String squishVin = VinUtility.createSquishVIN(vin);
                     if(vinDetails.containsKey(squishVin)) { 
@@ -518,6 +541,10 @@ global class ReRateUtility implements Callable {
                     
                     //looping over surcharges applicable for particular contract and calling expression set API
                     for(String surcharge : surcharges) {
+                        //Added for MRT3-57
+                        parameter = new Map<String, Object>();
+                        parameters = new List<Map<String, Object>>();
+                        //--
                         parameter.put('SurchargeNameInput', surcharge);
                         parameter.put('CoverageNameInput', coverageLevelMap.get((Id)contractMap.get('Coverage_Level__Id') ).Name);
                         parameter.put('MinTermMonthsInput', contractMap.get('Term_Months'));
@@ -529,7 +556,13 @@ global class ReRateUtility implements Callable {
                         parameter.put('RateClassListInput', contractMap.get('Class__c'));
                         parameter.put('SurchargeSetsInput', contractMap.get('Surcharge_Set__c'));
                         parameters.add(parameter);
+                        //Added System.debug to test
+                        System.debug(LoggingLevel.ERROR, 'RERATE SURCHARGE INPUT: ' + JSON.serialize(parameter));
+                        //--
                         String jsonStringRateSets = BREServiceHandlerBulkified.runBRCallout(parameters,Date.valueOf(String.valueOf(options.get('Sale_Date'))),'Surcharge_Sets', UtilityClass.BR_TYPE_EX, UtilityClass.IS_INTERNAL_CALL);
+                        //Added System.debug to test
+                        System.debug(LoggingLevel.ERROR, 'RERATE SURCHARGE OUTPUT: ' + jsonStringRateSets);
+                        //--
                         Map<String, Object> jsonMapRateSets = (Map<String, Object>) JSON.deserializeUntyped(jsonStringRateSets);
                         List<Object> outputsSurchargeSets = (List<Object>) jsonMapRateSets.get('outputs');
                         if (outputsSurchargeSets != null && !outputsSurchargeSets.isEmpty()) {
@@ -776,4 +809,90 @@ global class ReRateUtility implements Callable {
         contractMap.put('Net_Dealer_Cost__c', netDealerCost);
         outMap.put('Contract', contractMap);
     }
+    
+    //Recalculate Retail cost
+    public static void recalculateRetailCost(
+    Map<String, Object> input,
+    Map<String, Object> outMap,
+    Map<String, Object> options
+    ) {
+       // Map<String, Object> contractMap =
+       //     (Map<String, Object>) options.get('contract');
+       //updated to this--
+       Map<String, Object> contractMap = null;
+
+        if (options != null && options.get('contract') != null) {
+            contractMap =
+                (Map<String, Object>) options.get('contract');
+        }
+       //--
+    
+        Object retailCheckboxValue = null;
+
+            Object reRatedAmountObject =
+                input != null ? input.get('ReRatedAmount') : null;
+            
+            if (reRatedAmountObject != null) {
+                Map<String, Object> reRatedAmount =
+                    (Map<String, Object>) reRatedAmountObject;
+            
+                retailCheckboxValue =
+                    reRatedAmount.get('IncludeRetailCostInRecalculation');
+            }
+        
+        Boolean includeRetailCost =
+            String.valueOf(retailCheckboxValue).equalsIgnoreCase('true');
+        
+        System.debug('Retail checkbox value received: ' + retailCheckboxValue);
+        System.debug('Include Retail Cost: ' + includeRetailCost);
+        
+        
+    
+        if (includeRetailCost && contractMap != null) {
+            /*
+            Decimal retailCost =
+                (contractMap.get('Reserve__c') != null
+                    ? (Decimal) contractMap.get('Reserve__c') : 0) +
+                (contractMap.get('Options_Cost__c') != null
+                    ? (Decimal) contractMap.get('Options_Cost__c') : 0) +
+                (contractMap.get('Surcharge_Cost__c') != null
+                    ? (Decimal) contractMap.get('Surcharge_Cost__c') : 0) +
+                (contractMap.get('Projected_Allocation_Cost__c') != null
+                    ? (Decimal) contractMap.get('Projected_Allocation_Cost__c') : 0);
+    
+            contractMap.put('PremiumAmount', retailCost);
+			*/
+            Decimal previousRetailCost =
+                contractMap.get('PremiumAmount') != null
+                ? (Decimal) contractMap.get('PremiumAmount')
+                : 0;
+
+            System.debug('@@@DEBUG:: previousRetailCost' + previousRetailCost);
+            
+            Decimal recalculatedCost =
+                (contractMap.get('Reserve__c') != null
+                    ? (Decimal) contractMap.get('Reserve__c') : 0)
+                + (contractMap.get('Options_Cost__c') != null
+                    ? (Decimal) contractMap.get('Options_Cost__c') : 0)
+                + (contractMap.get('Surcharge_Cost__c') != null
+                    ? (Decimal) contractMap.get('Surcharge_Cost__c') : 0)
+                + (contractMap.get('Projected_Allocation_Cost__c') != null
+                    ? (Decimal) contractMap.get('Projected_Allocation_Cost__c') : 0);
+
+            System.debug('@@@DEBUG:: recalculatedCost' + recalculatedCost);
+            
+            Decimal newRetailCost = previousRetailCost + recalculatedCost;
+            
+            contractMap.put('PremiumAmount', newRetailCost);
+        }
+    
+        //outMap.put('Contract', contractMap);
+        // Updated to this--
+        outMap.put(
+            'Contract',
+            contractMap != null ? contractMap : new Map<String, Object>()
+        );
+        //--
+    }
+    //--
 }

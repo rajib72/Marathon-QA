@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Date_Format_Requires_Pattern</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    OR(
+        ISPICKVAL(
+            Transformation_Strategy__c,
+            &quot;DATE_FORMAT&quot;
+        ),
+        ISPICKVAL(
+            Transformation_Strategy__c,
+            &quot;DATETIME_FORMAT&quot;
+        )
+    ),
+    ISBLANK(Format_Pattern__c)
+)</errorConditionFormula>
+    <errorMessage>Enter a Format Pattern for Date Formatting or Date/Time Formatting.</errorMessage>
+</ValidationRule>

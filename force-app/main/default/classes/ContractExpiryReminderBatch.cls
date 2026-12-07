@@ -222,9 +222,14 @@ Database.Stateful {
             result
         );
         
-        NotificationWebhookDispatcher.enqueue(
-            result.insertedRecordIds
-        );
+        // If the same reminder is encountered again while still Pending
+        // and never attempted, reuse its outbox row instead of inserting
+        // another one. The dispatcher reserves eligible IDs before sending.
+        List<Id> dispatchIds = new List<Id>();
+        dispatchIds.addAll(result.insertedRecordIds);
+        dispatchIds.addAll(result.existingPendingRecordIds);
+
+        NotificationWebhookDispatcher.enqueue(dispatchIds);
     }
     
     

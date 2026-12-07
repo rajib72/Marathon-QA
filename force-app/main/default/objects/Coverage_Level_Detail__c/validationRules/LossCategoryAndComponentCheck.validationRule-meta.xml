@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LossCategoryAndComponentCheck</fullName>
+    <active>true</active>
+    <description>Set validation to prevent BOTH Loss Component AND Loss Category (lookup) fields from being selected -- only one of the fields should have a value</description>
+    <errorConditionFormula>IF( OR(AND(Loss_Component__c &lt;&gt; null,  Loss_Category_lu__c &lt;&gt; null),  AND(Loss_Component__c == null,  Loss_Category_lu__c == null)), true, false )</errorConditionFormula>
+    <errorMessage>You cannot select both Loss Category and Loss Component.</errorMessage>
+</ValidationRule>

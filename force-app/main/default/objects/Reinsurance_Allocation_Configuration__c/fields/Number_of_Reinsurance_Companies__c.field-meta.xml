@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Number_of_Reinsurance_Companies__c</fullName>
+    <externalId>false</externalId>
+    <formula>IF(NOT(ISBLANK(Reinsurance_Company_1__c)), 1, 0) +
+IF(NOT(ISBLANK(Reinsurance_Company_2__c)), 1, 0) +
+IF(NOT(ISBLANK(Reinsurance_Company_3__c)), 1, 0) +
+IF(NOT(ISBLANK(Reinsurance_Company_4__c)), 1, 0) +
+IF(NOT(ISBLANK(Reinsurance_Company_5__c)), 1, 0)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Number of Reinsurance Companies</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

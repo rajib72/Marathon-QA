@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ContractTypeHealthCAR</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+ISPICKVAL(Contract_Type__c , &apos;Health CAR&apos;),
+OR(
+ISBLANK(Client__c),
+ISBLANK(Product__c)
+)
+)</errorConditionFormula>
+    <errorMessage>Client and Product are required for “Health CAR” Allocation Codes.</errorMessage>
+</ValidationRule>

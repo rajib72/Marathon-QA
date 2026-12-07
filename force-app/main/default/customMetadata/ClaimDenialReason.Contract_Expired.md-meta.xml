@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Contract Expired</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">Per our records, your submitted claim falls outside the coverage term specified on the declaration page of your Secure One
+service contract. IV – ADMINISTRATOR OBLIGATIONS If a covered BREAKDOWN of the VEHICLE occurs during the term of
+this CONTRACT, the ADMINISTRATOR will pay the CONTRACT HOLDER or the Repair Facility for repair or replacement, as
+ADMINISTRATOR deems appropriate of the COVERED PART(S) which caused the BREAKDOWN, if the CONTRACT HOLDER
+has met his/her obligations as described in this CONTRACT.</value>
+    </values>
+</CustomMetadata>

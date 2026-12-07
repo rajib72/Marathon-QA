@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Conditional_Requires_Rule_Code</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(Requirement_Mode__c, &quot;CONDITIONAL&quot;),
+    ISBLANK(Conditional_Requirement_Code__c)
+)</errorConditionFormula>
+    <errorMessage>Enter a Conditional Requirement Code when Requirement Mode is Conditional.</errorMessage>
+</ValidationRule>

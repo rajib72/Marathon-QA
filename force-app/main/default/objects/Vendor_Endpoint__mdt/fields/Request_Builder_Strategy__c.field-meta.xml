@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Request_Builder_Strategy__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Request Builder Strategy</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PENDING_CONFIGURATION</fullName>
+                <default>true</default>
+                <label>Pending Configuration</label>
+            </value>
+            <value>
+                <fullName>INHERIT_VENDOR_DEFAULT</fullName>
+                <default>false</default>
+                <label>Inherit Vendor Default</label>
+            </value>
+            <value>
+                <fullName>NO_REQUEST_BODY</fullName>
+                <default>false</default>
+                <label>No Request Body</label>
+            </value>
+            <value>
+                <fullName>FLAT_JSON</fullName>
+                <default>false</default>
+                <label>Flat JSON</label>
+            </value>
+            <value>
+                <fullName>NESTED_JSON</fullName>
+                <default>false</default>
+                <label>Nested JSON</label>
+            </value>
+            <value>
+                <fullName>FORM_URLENCODED</fullName>
+                <default>false</default>
+                <label>Form URL Encoded</label>
+            </value>
+            <value>
+                <fullName>QUERY_PARAMETERS</fullName>
+                <default>false</default>
+                <label>Query Parameters</label>
+            </value>
+            <value>
+                <fullName>XML</fullName>
+                <default>false</default>
+                <label>XML</label>
+            </value>
+            <value>
+                <fullName>CUSTOM_STRATEGY</fullName>
+                <default>false</default>
+                <label>Approved Custom Strategy</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

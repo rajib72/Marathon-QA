@@ -1,0 +1,248 @@
+<template>
+    <lightning-card title={cardTitle} icon-name="standard:document">
+        <div slot="actions" class="slds-grid slds-grid_vertical-align-end">
+            <lightning-combobox
+                class="filter"
+                label="Filter by tag"
+                variant="label-hidden"
+                placeholder="All tags"
+                options={filterOptions}
+                value={filterTag}
+                onchange={handleFilterChange}>
+            </lightning-combobox>
+            <lightning-button-icon
+                class="slds-m-left_x-small"
+                icon-name="utility:refresh"
+                alternative-text="Refresh"
+                title="Refresh"
+                onclick={handleRefresh}>
+            </lightning-button-icon>
+        </div>
+
+        <!-- Upload: one compact row; tags are added in a pop-up right after the upload -->
+        <template lwc:if={canEdit}>
+            <div class="slds-p-horizontal_medium slds-p-bottom_small upload-row">
+                <lightning-file-upload
+                    label="Add documents"
+                    name="claimDocumentUpload"
+                    record-id={recordId}
+                    multiple
+                    onuploadfinished={handleUploadFinished}>
+                </lightning-file-upload>
+            </div>
+        </template>
+
+        <template lwc:if={untaggedCount}>
+            <div class="slds-p-horizontal_medium slds-p-bottom_small">
+                <p class="slds-text-body_small slds-text-color_error">
+                    {untaggedMessage}
+                    <template lwc:if={canEdit}>
+                        <lightning-button
+                            class="slds-m-left_x-small"
+                            variant="base"
+                            label="Show them"
+                            onclick={showUntagged}>
+                        </lightning-button>
+                    </template>
+                </p>
+            </div>
+        </template>
+
+        <!-- Estimate reading: progress, and the review pop-up that creates Claim Items -->
+        <c-estimate-extraction-panel
+            record-id={recordId}
+            onitemscreated={handleItemsCreated}>
+        </c-estimate-extraction-panel>
+
+        <div class="slds-is-relative">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading documents" size="small"></lightning-spinner>
+            </template>
+
+            <template lwc:if={errorMessage}>
+                <p class="slds-p-horizontal_medium slds-text-color_error">{errorMessage}</p>
+            </template>
+
+            <template lwc:if={hasRows}>
+                <lightning-datatable
+                    key-field="recordId"
+                    data={filteredRows}
+                    columns={columns}
+                    hide-checkbox-column
+                    wrap-text-max-lines="3"
+                    onrowaction={handleRowAction}>
+                </lightning-datatable>
+            </template>
+
+            <template lwc:if={showEmpty}>
+                <p class="slds-p-horizontal_medium slds-text-color_weak">{emptyMessage}</p>
+            </template>
+        </div>
+    </lightning-card>
+
+    <!-- Tag new uploads: opens right after an upload finishes -->
+    <template lwc:if={isTaggingUploads}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="tag-uploads-heading"
+                 class="slds-modal slds-fade-in-open slds-modal_medium">
+            <div class="slds-modal__container">
+                <div class="slds-modal__header">
+                    <h2 id="tag-uploads-heading" class="slds-modal__title slds-hyphenate">{uploadModalTitle}</h2>
+                    <p class="slds-m-top_x-small slds-text-body_small slds-text-color_weak">
+                        Pick at least one tag. The tags and description apply to every file below,
+                        unless you tick "Different tags for this file".
+                    </p>
+                </div>
+                <div class="slds-modal__content slds-p-around_medium slds-is-relative">
+                    <template lwc:if={isSavingUploads}>
+                        <lightning-spinner alternative-text="Saving tags" size="small"></lightning-spinner>
+                    </template>
+
+                    <fieldset class="slds-form-element">
+                        <legend class="slds-form-element__legend slds-form-element__label">
+                            <abbr class="slds-required" title="required">*</abbr>Document Tags
+                        </legend>
+                        <div class="slds-grid slds-wrap">
+                            <template for:each={batchTagOptions} for:item="option">
+                                <div key={option.value} class="slds-col slds-size_1-of-3 slds-p-right_x-small">
+                                    <lightning-input
+                                        type="checkbox"
+                                        label={option.label}
+                                        data-value={option.value}
+                                        checked={option.checked}
+                                        onchange={handleBatchTagToggle}>
+                                    </lightning-input>
+                                </div>
+                            </template>
+                        </div>
+                    </fieldset>
+                    <lightning-textarea
+                        class="slds-m-top_small"
+                        label="Description (optional)"
+                        max-length="1000"
+                        value={batchDescription}
+                        onchange={handleBatchDescriptionChange}>
+                    </lightning-textarea>
+
+                    <h3 class="slds-text-heading_small slds-m-top_medium slds-m-bottom_x-small">Files</h3>
+                    <ul class="slds-has-dividers_top-space">
+                        <template for:each={uploadRows} for:item="file">
+                            <li key={file.documentId} class="slds-item">
+                                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                                    <div class="slds-truncate slds-p-right_small" title={file.name}>
+                                        <lightning-icon icon-name="doctype:attachment" size="x-small"
+                                                        class="slds-m-right_x-small"></lightning-icon>
+                                        {file.name}
+                                    </div>
+                                    <lightning-input
+                                        type="checkbox"
+                                        label="Different tags for this file"
+                                        data-id={file.documentId}
+                                        checked={file.custom}
+                                        onchange={handleCustomToggle}>
+                                    </lightning-input>
+                                </div>
+                                <template lwc:if={file.custom}>
+                                    <div class="slds-box slds-box_x-small slds-m-top_x-small">
+                                        <div class="slds-grid slds-wrap">
+                                            <template for:each={file.tagOptions} for:item="option">
+                                                <div key={option.value}
+                                                     class="slds-col slds-size_1-of-3 slds-p-right_x-small">
+                                                    <lightning-input
+                                                        type="checkbox"
+                                                        label={option.label}
+                                                        data-id={file.documentId}
+                                                        data-value={option.value}
+                                                        checked={option.checked}
+                                                        onchange={handleFileTagToggle}>
+                                                    </lightning-input>
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <lightning-textarea
+                                            class="slds-m-top_x-small"
+                                            label="Description for this file (optional)"
+                                            max-length="1000"
+                                            data-id={file.documentId}
+                                            value={file.description}
+                                            onchange={handleFileDescriptionChange}>
+                                        </lightning-textarea>
+                                        <template lwc:if={file.missingTags}>
+                                            <p class="slds-text-body_small slds-text-color_error">
+                                                Pick at least one tag for this file.
+                                            </p>
+                                        </template>
+                                    </div>
+                                </template>
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+                <div class="slds-modal__footer">
+                    <lightning-button label="Skip for now" onclick={skipUploadTags}></lightning-button>
+                    <lightning-button
+                        class="slds-m-left_x-small"
+                        variant="brand"
+                        label="Save tags"
+                        disabled={saveUploadsDisabled}
+                        onclick={saveUploadTags}>
+                    </lightning-button>
+                </div>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Edit Tags modal (one existing file) -->
+    <template lwc:if={isEditing}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="edit-tags-heading"
+                 class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <div class="slds-modal__header">
+                    <h2 id="edit-tags-heading" class="slds-modal__title slds-hyphenate">Edit Tags</h2>
+                    <p class="slds-m-top_x-small slds-truncate">{editFileName}</p>
+                </div>
+                <div class="slds-modal__content slds-p-around_medium slds-is-relative">
+                    <template lwc:if={isSavingEdit}>
+                        <lightning-spinner alternative-text="Saving" size="small"></lightning-spinner>
+                    </template>
+                    <fieldset class="slds-form-element">
+                        <legend class="slds-form-element__legend slds-form-element__label">
+                            <abbr class="slds-required" title="required">*</abbr>Document Tags
+                        </legend>
+                        <div class="slds-grid slds-wrap">
+                            <template for:each={editTagOptions} for:item="option">
+                                <div key={option.value} class="slds-col slds-size_1-of-2 slds-p-right_x-small">
+                                    <lightning-input
+                                        type="checkbox"
+                                        label={option.label}
+                                        data-value={option.value}
+                                        checked={option.checked}
+                                        onchange={handleEditTagToggle}>
+                                    </lightning-input>
+                                </div>
+                            </template>
+                        </div>
+                    </fieldset>
+                    <lightning-textarea
+                        class="slds-m-top_small"
+                        label="Description (optional)"
+                        max-length="1000"
+                        value={editDescription}
+                        onchange={handleEditDescriptionChange}>
+                    </lightning-textarea>
+                </div>
+                <div class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={closeEdit}></lightning-button>
+                    <lightning-button
+                        class="slds-m-left_x-small"
+                        variant="brand"
+                        label="Save"
+                        disabled={saveDisabled}
+                        onclick={saveEdit}>
+                    </lightning-button>
+                </div>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+</template>

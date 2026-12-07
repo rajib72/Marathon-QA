@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Requires_Final_Strategies</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Active__c,
+    OR(
+        ISPICKVAL(
+            Request_Builder_Strategy__c,
+            &quot;PENDING_CONFIGURATION&quot;
+        ),
+        ISPICKVAL(
+            Response_Parser_Strategy__c,
+            &quot;PENDING_CONFIGURATION&quot;
+        ),
+        ISPICKVAL(
+            Error_Parser_Strategy__c,
+            &quot;PENDING_CONFIGURATION&quot;
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>Request Builder, Response Parser, and Error Parser strategies must be configured before activating an endpoint.</errorMessage>
+</ValidationRule>

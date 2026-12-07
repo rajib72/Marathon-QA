@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Positive_Allocation_Percentage</fullName>
+    <active>false</active>
+    <errorConditionFormula>OR(
+    AND(
+        NOT(ISBLANK(Allocation_Percentage_1__c)),
+        Allocation_Percentage_1__c &lt;= 0
+    ),
+    AND(
+        NOT(ISBLANK(Allocation_Percentage_2__c)),
+        Allocation_Percentage_2__c &lt;= 0
+    ),
+    AND(
+        NOT(ISBLANK(Allocation_Percentage_3__c)),
+        Allocation_Percentage_3__c &lt;= 0
+    ),
+    AND(
+        NOT(ISBLANK(Allocation_Percentage_4__c)),
+        Allocation_Percentage_4__c &lt;= 0
+    ),
+    AND(
+        NOT(ISBLANK(Allocation_Percentage_5__c)),
+        Allocation_Percentage_5__c &lt;= 0
+    )
+)</errorConditionFormula>
+    <errorMessage>Each configured Allocation Percentage must be greater than 0%.</errorMessage>
+</ValidationRule>

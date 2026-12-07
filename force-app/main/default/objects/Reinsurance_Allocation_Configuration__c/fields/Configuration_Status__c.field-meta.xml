@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Configuration_Status__c</fullName>
+    <externalId>false</externalId>
+    <formula>IF(
+    NOT(Active__c),
+    &quot;Inactive&quot;,
+    IF(
+        AND(
+            Total_Allocation_Percentage__c = 1,
+            Number_of_Reinsurance_Companies__c &gt; 0
+        ),
+        &quot;Valid&quot;,
+        &quot;Incomplete&quot;
+    )
+)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Configuration Status</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

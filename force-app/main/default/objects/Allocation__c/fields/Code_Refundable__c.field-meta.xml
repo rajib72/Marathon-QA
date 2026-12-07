@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Code_Refundable__c</fullName>
+    <description>This formula is created to allow calculating selective rollup summary at Contract level.</description>
+    <externalId>false</externalId>
+    <formula>IF(ISPICKVAL(Descriptor__c, &apos;Reserve&apos;),&apos;Y&apos;,TEXT(Allocation_Code__r.Refundable__c))</formula>
+    <label>Code Refundable</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

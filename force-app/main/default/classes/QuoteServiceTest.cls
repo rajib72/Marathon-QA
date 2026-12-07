@@ -372,6 +372,120 @@ static void testCallCoverageLevelDM() {
         Test.stopTest();
     }*/
         
+    @isTest
+    static void testProcessQuoteRequest_MissingRequiredFieldReturnsError() {
+        RestRequest req = new RestRequest();
+        RestResponse res = new RestResponse();
+        req.requestURI = '/services/apexrest/QuoteRequestService/';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf('{ "VIN": "JN1BV7AR9FM419178", "Vehicle_Mileage_at_Contract_Inception": "11461", "Original_State": "", "Client": "Endurance" }');
+        RestContext.request = req;
+        RestContext.response = res;
+
+        Test.startTest();
+        QuoteService.processQuoteRequest();
+        Test.stopTest();
+
+        Map<String, Object> errorRes =
+            (Map<String, Object>) JSON.deserializeUntyped(res.responseBody.toString());
+        Map<String, Object> errorPayload =
+            (Map<String, Object>) errorRes.get('payload');
+        System.assertEquals(400, Integer.valueOf(errorRes.get('status')), 'Missing required field should return status 400.');
+        System.assertEquals('Null value received for required field', (String) errorRes.get('error'));
+        System.assertEquals(null, errorPayload.get('UpToorAddOn'));
+    }
+
+    @isTest
+    static void testProcessQuoteRequest_OptionalUpToOrAddOnCombinesSequence() {
+        Test.setMock(HttpCalloutMock.class, new QuoteServiceMock('{ "rows": [] }'));
+
+        RestRequest req = new RestRequest();
+        RestResponse res = new RestResponse();
+        req.requestURI = '/services/apexrest/QuoteRequestService/';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf('{ "VIN": "JN1BV7AR9FM419178", "Vehicle_Mileage_at_Contract_Inception": "11461", "Original_State": "CA", "Client": "Endurance" }');
+        RestContext.request = req;
+        RestContext.response = res;
+
+        Test.startTest();
+        QuoteService.processQuoteRequest();
+        Test.stopTest();
+
+        QuoteService.ResponseGenerator successRes =
+            (QuoteService.ResponseGenerator) JSON.deserialize(
+                res.responseBody.toString(),
+                QuoteService.ResponseGenerator.class
+            );
+        System.assertEquals(200, successRes.status, 'Combined UpTo and AddOn execution should succeed.');
+        System.assertEquals('', successRes.error);
+        System.assertEquals(null, successRes.payload.UpToorAddOn, 'Combined response payload should preserve blank optional UpToorAddOn.');
+        System.assertNotEquals(null, successRes.quotes);
+    }
+
+    @isTest
+    static void testProcessQuoteRequest_WithUpToOrAddOnParamAndQueryParam() {
+        Test.setMock(HttpCalloutMock.class, new QuoteServiceMock('{ "rows": [] }'));
+
+        RestRequest req = new RestRequest();
+        RestResponse res = new RestResponse();
+        req.requestURI = '/services/apexrest/QuoteRequestService/';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf('{ "VIN": "JN1BV7AR9FM419178", "Vehicle_Mileage_at_Contract_Inception": "11461", "Original_State": "CA", "Client": "Endurance", "UpToOrAddOn": "AddOn" }');
+        RestContext.request = req;
+        RestContext.response = res;
+
+        Test.startTest();
+        QuoteService.processQuoteRequest();
+
+        QuoteService.ResponseGenerator bodyParamRes =
+            (QuoteService.ResponseGenerator) JSON.deserialize(
+                res.responseBody.toString(),
+                QuoteService.ResponseGenerator.class
+            );
+        System.assertEquals(200, bodyParamRes.status);
+        System.assertEquals('AddOn', bodyParamRes.payload.UpToorAddOn);
+
+        RestRequest queryReq = new RestRequest();
+        RestResponse queryRes = new RestResponse();
+        queryReq.requestURI = '/services/apexrest/QuoteRequestService/';
+        queryReq.httpMethod = 'POST';
+        queryReq.params.put('UpToOrAddOn', 'UpTo');
+        queryReq.requestBody = Blob.valueOf('{ "VIN": "JN1BV7AR9FM419178", "Vehicle_Mileage_at_Contract_Inception": "11461", "Original_State": "CA", "Client": "Endurance" }');
+        RestContext.request = queryReq;
+        RestContext.response = queryRes;
+
+        QuoteService.processQuoteRequest();
+        Test.stopTest();
+
+        QuoteService.ResponseGenerator queryParamRes =
+            (QuoteService.ResponseGenerator) JSON.deserialize(
+                queryRes.responseBody.toString(),
+                QuoteService.ResponseGenerator.class
+            );
+        System.assertEquals(200, queryParamRes.status);
+        System.assertEquals('UpTo', queryParamRes.payload.UpToorAddOn);
+    }
+
+    @isTest
+    static void testProcessQuoteRequest_ErrorDuringCombinedRunReturns400() {
+        RestRequest req = new RestRequest();
+        RestResponse res = new RestResponse();
+        req.requestURI = '/services/apexrest/QuoteRequestService/';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf('{ "VIN": "JN1BV7AR9FM419178", "Vehicle_Mileage_at_Contract_Inception": "11461", "Original_State": "CA", "Client": "UnsupportedTestClient" }');
+        RestContext.request = req;
+        RestContext.response = res;
+
+        Test.startTest();
+        QuoteService.processQuoteRequest();
+        Test.stopTest();
+
+        Map<String, Object> errorRes =
+            (Map<String, Object>) JSON.deserializeUntyped(res.responseBody.toString());
+        System.assertEquals(400, Integer.valueOf(errorRes.get('status')));
+        System.assert(String.isNotBlank((String) errorRes.get('error')), 'Error message should be populated on failure.');
+    }
+
     public class QuoteServiceMock implements HttpCalloutMock {
         public String body;
         

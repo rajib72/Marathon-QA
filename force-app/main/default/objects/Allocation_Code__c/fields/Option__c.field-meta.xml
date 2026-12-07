@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Option__c</fullName>
+    <defaultValue>&quot;Include All&quot;</defaultValue>
+    <description>This field is used to indicate the option for which the Allocation Code is applicable. Dependent on Contract_Type__c</description>
+    <label>Option</label>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <controllingField>Contract_Type__c</controllingField>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Include All</fullName>
+                <default>false</default>
+                <label>Include All</label>
+            </value>
+            <value>
+                <fullName>Commercial Use</fullName>
+                <default>false</default>
+                <label>Commercial Use</label>
+            </value>
+            <value>
+                <fullName>AC Add</fullName>
+                <default>false</default>
+                <label>AC Add</label>
+            </value>
+            <value>
+                <fullName>Battery 5</fullName>
+                <default>false</default>
+                <label>Battery 5</label>
+            </value>
+            <value>
+                <fullName>Battery 6</fullName>
+                <default>false</default>
+                <label>Battery 6</label>
+            </value>
+            <value>
+                <fullName>Business Use</fullName>
+                <default>false</default>
+                <label>Business Use</label>
+            </value>
+            <value>
+                <fullName>Central Vac</fullName>
+                <default>false</default>
+                <label>Central Vac</label>
+            </value>
+            <value>
+                <fullName>Clothes Washer/Dryer</fullName>
+                <default>false</default>
+                <label>Clothes Washer/Dryer</label>
+            </value>
+            <value>
+                <fullName>Covered Part Cause of Loss</fullName>
+                <default>false</default>
+                <label>Covered Part Cause of Loss</label>
+            </value>
+            <value>
+                <fullName>CPO</fullName>
+                <default>false</default>
+                <label>CPO</label>
+            </value>
+            <value>
+                <fullName>Emissions</fullName>
+                <default>false</default>
+                <label>Emissions</label>
+            </value>
+            <value>
+                <fullName>Enhanced Labor</fullName>
+                <default>false</default>
+                <label>Enhanced Labor</label>
+            </value>
+            <value>
+                <fullName>FairGo</fullName>
+                <default>false</default>
+                <label>FairGo</label>
+            </value>
+            <value>
+                <fullName>Garage Door Opener</fullName>
+                <default>false</default>
+                <label>Garage Door Opener</label>
+            </value>
+            <value>
+                <fullName>Lift Kit and Oversized Tires</fullName>
+                <default>false</default>
+                <label>Lift Kit and Oversized Tires</label>
+            </value>
+            <value>
+                <fullName>Maintenance</fullName>
+                <default>false</default>
+                <label>Maintenance</label>
+            </value>
+            <value>
+                <fullName>Refrigerator Ice Maker</fullName>
+                <default>false</default>
+                <label>Refrigerator Ice Maker</label>
+            </value>
+            <value>
+                <fullName>Rideshare</fullName>
+                <default>false</default>
+                <label>Rideshare</label>
+            </value>
+            <value>
+                <fullName>Salvaged</fullName>
+                <default>false</default>
+                <label>Salvaged</label>
+            </value>
+            <value>
+                <fullName>Secondary Freezer</fullName>
+                <default>false</default>
+                <label>Secondary Freezer</label>
+            </value>
+            <value>
+                <fullName>Secondary Refrigerator</fullName>
+                <default>false</default>
+                <label>Secondary Refrigerator</label>
+            </value>
+            <value>
+                <fullName>Snowplow</fullName>
+                <default>false</default>
+                <label>Snowplow</label>
+            </value>
+            <value>
+                <fullName>Spa</fullName>
+                <default>false</default>
+                <label>Spa</label>
+            </value>
+            <value>
+                <fullName>Stand-Alone Ice Maker</fullName>
+                <default>false</default>
+                <label>Stand-Alone Ice Maker</label>
+            </value>
+            <value>
+                <fullName>Swimming Pool</fullName>
+                <default>false</default>
+                <label>Swimming Pool</label>
+            </value>
+            <value>
+                <fullName>Water Well Pump</fullName>
+                <default>false</default>
+                <label>Water Well Pump</label>
+            </value>
+        </valueSetDefinition>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <controllingFieldValue>Health CAR</controllingFieldValue>
+            <controllingFieldValue>SecureOne</controllingFieldValue>
+            <valueName>Include All</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Commercial Use</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>AC Add</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Battery 5</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Battery 6</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Business Use</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Covered Part Cause of Loss</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>CPO</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Emissions</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Enhanced Labor</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>FairGo</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Lift Kit and Oversized Tires</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Maintenance</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Rideshare</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Salvaged</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Auto</controllingFieldValue>
+            <valueName>Snowplow</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Central Vac</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Clothes Washer/Dryer</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Garage Door Opener</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Refrigerator Ice Maker</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Secondary Freezer</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Secondary Refrigerator</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Spa</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Stand-Alone Ice Maker</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Swimming Pool</valueName>
+        </valueSettings>
+        <valueSettings>
+            <controllingFieldValue>Home</controllingFieldValue>
+            <valueName>Water Well Pump</valueName>
+        </valueSettings>
+    </valueSet>
+</CustomField>

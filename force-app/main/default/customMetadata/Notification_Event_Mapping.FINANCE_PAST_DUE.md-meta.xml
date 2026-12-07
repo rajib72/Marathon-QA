@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Finance Past Due</label>
+    <protected>false</protected>
+    <values>
+        <field>App_Preference_Identifier__c</field>
+        <value xsi:type="xsd:string">paymentNotification</value>
+    </values>
+    <values>
+        <field>Date_Offset_Days__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Detection_Type__c</field>
+        <value xsi:type="xsd:string">Value Transition</value>
+    </values>
+    <values>
+        <field>Event_Code__c</field>
+        <value xsi:type="xsd:string">FINANCE_PAST_DUE</value>
+    </values>
+    <values>
+        <field>Is_Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Monitored_Field__c</field>
+        <value xsi:type="xsd:string">Financed_Status__c</value>
+    </values>
+    <values>
+        <field>Notification_Category__c</field>
+        <value xsi:type="xsd:string">Finance</value>
+    </values>
+    <values>
+        <field>Payload_Version__c</field>
+        <value xsi:type="xsd:string">1.0</value>
+    </values>
+    <values>
+        <field>Source_Object__c</field>
+        <value xsi:type="xsd:string">InsurancePolicy</value>
+    </values>
+    <values>
+        <field>Target_Value__c</field>
+        <value xsi:type="xsd:string">Past Due</value>
+    </values>
+</CustomMetadata>

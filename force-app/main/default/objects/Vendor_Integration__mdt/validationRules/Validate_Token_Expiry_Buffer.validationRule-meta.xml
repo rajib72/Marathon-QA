@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Token_Expiry_Buffer</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    NOT(ISBLANK(Token_Expiry_Buffer_Seconds__c)),
+    Token_Expiry_Buffer_Seconds__c &lt; 0
+)</errorConditionFormula>
+    <errorMessage>Token Expiry Buffer Seconds cannot be negative.</errorMessage>
+</ValidationRule>

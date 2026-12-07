@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Company_Percentage_Mapping</fullName>
+    <active>false</active>
+    <errorConditionFormula>OR(
+    AND(
+        ISBLANK(Reinsurance_Company_1__c),
+        NOT(ISBLANK(Allocation_Percentage_1__c))
+    ),
+    AND(
+        NOT(ISBLANK(Reinsurance_Company_1__c)),
+        ISBLANK(Allocation_Percentage_1__c)
+    ),
+    AND(
+        ISBLANK(Reinsurance_Company_2__c),
+        NOT(ISBLANK(Allocation_Percentage_2__c))
+    ),
+    AND(
+        NOT(ISBLANK(Reinsurance_Company_2__c)),
+        ISBLANK(Allocation_Percentage_2__c)
+    ),
+    AND(
+        ISBLANK(Reinsurance_Company_3__c),
+        NOT(ISBLANK(Allocation_Percentage_3__c))
+    ),
+    AND(
+        NOT(ISBLANK(Reinsurance_Company_3__c)),
+        ISBLANK(Allocation_Percentage_3__c)
+    ),
+    AND(
+        ISBLANK(Reinsurance_Company_4__c),
+        NOT(ISBLANK(Allocation_Percentage_4__c))
+    ),
+    AND(
+        NOT(ISBLANK(Reinsurance_Company_4__c)),
+        ISBLANK(Allocation_Percentage_4__c)
+    ),
+    AND(
+        ISBLANK(Reinsurance_Company_5__c),
+        NOT(ISBLANK(Allocation_Percentage_5__c))
+    ),
+    AND(
+        NOT(ISBLANK(Reinsurance_Company_5__c)),
+        ISBLANK(Allocation_Percentage_5__c)
+    )
+)</errorConditionFormula>
+    <errorMessage>Each Reinsurance Company must have a corresponding Allocation Percentage.</errorMessage>
+</ValidationRule>

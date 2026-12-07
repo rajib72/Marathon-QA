@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coverage_Level__c</fullName>
+    <description>Contract Coverage Level</description>
+    <label>Coverage Level</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Diamond</fullName>
+                <default>false</default>
+                <label>Diamond</label>
+            </value>
+            <value>
+                <fullName>Elite</fullName>
+                <default>false</default>
+                <label>Elite</label>
+            </value>
+            <value>
+                <fullName>Elite - FL</fullName>
+                <default>false</default>
+                <label>Elite - FL</label>
+            </value>
+            <value>
+                <fullName>Elite Plus New</fullName>
+                <default>false</default>
+                <label>Elite Plus New</label>
+            </value>
+            <value>
+                <fullName>Elite Plus Used</fullName>
+                <default>false</default>
+                <label>Elite Plus Used</label>
+            </value>
+            <value>
+                <fullName>EZ Elite</fullName>
+                <default>false</default>
+                <label>EZ Elite</label>
+            </value>
+            <value>
+                <fullName>EZ Elite - FL</fullName>
+                <default>false</default>
+                <label>EZ Elite - FL</label>
+            </value>
+            <value>
+                <fullName>EZ Guard</fullName>
+                <default>false</default>
+                <label>EZ Guard</label>
+            </value>
+            <value>
+                <fullName>EZ Guard - FL</fullName>
+                <default>false</default>
+                <label>EZ Guard - FL</label>
+            </value>
+            <value>
+                <fullName>EZ Premier</fullName>
+                <default>false</default>
+                <label>EZ Premier</label>
+            </value>
+            <value>
+                <fullName>EZ Premier - FL</fullName>
+                <default>false</default>
+                <label>EZ Premier - FL</label>
+            </value>
+            <value>
+                <fullName>EZ Select</fullName>
+                <default>false</default>
+                <label>EZ Select</label>
+            </value>
+            <value>
+                <fullName>EZ Select - FL</fullName>
+                <default>false</default>
+                <label>EZ Select - FL</label>
+            </value>
+            <value>
+                <fullName>Gold</fullName>
+                <default>false</default>
+                <label>Gold</label>
+            </value>
+            <value>
+                <fullName>Health CAR</fullName>
+                <default>false</default>
+                <label>Health CAR</label>
+            </value>
+            <value>
+                <fullName>Health CAR (Validation)</fullName>
+                <default>false</default>
+                <label>Health CAR (Validation)</label>
+            </value>
+            <value>
+                <fullName>Paramount FTP</fullName>
+                <default>false</default>
+                <label>Paramount FTP</label>
+            </value>
+            <value>
+                <fullName>Paramount IO</fullName>
+                <default>false</default>
+                <label>Paramount IO</label>
+            </value>
+            <value>
+                <fullName>Paramount M2M FTP</fullName>
+                <default>false</default>
+                <label>Paramount M2M FTP</label>
+            </value>
+            <value>
+                <fullName>Paramount M2M IO</fullName>
+                <default>false</default>
+                <label>Paramount M2M IO</label>
+            </value>
+            <value>
+                <fullName>Platinum</fullName>
+                <default>false</default>
+                <label>Platinum</label>
+            </value>
+            <value>
+                <fullName>Powertrain</fullName>
+                <default>false</default>
+                <label>Powertrain</label>
+            </value>
+            <value>
+                <fullName>Powertrain - FL</fullName>
+                <default>false</default>
+                <label>Powertrain - FL</label>
+            </value>
+            <value>
+                <fullName>Powertrain Plus New</fullName>
+                <default>false</default>
+                <label>Powertrain Plus New</label>
+            </value>
+            <value>
+                <fullName>Powertrain Plus Used</fullName>
+                <default>false</default>
+                <label>Powertrain Plus Used</label>
+            </value>
+            <value>
+                <fullName>Premier</fullName>
+                <default>false</default>
+                <label>Premier</label>
+            </value>
+            <value>
+                <fullName>Premier - FL</fullName>
+                <default>false</default>
+                <label>Premier - FL</label>
+            </value>
+            <value>
+                <fullName>Premium New</fullName>
+                <default>false</default>
+                <label>Premium New</label>
+            </value>
+            <value>
+                <fullName>Premium Used</fullName>
+                <default>false</default>
+                <label>Premium Used</label>
+            </value>
+            <value>
+                <fullName>Prestige - FL</fullName>
+                <default>false</default>
+                <label>Prestige - FL</label>
+            </value>
+            <value>
+                <fullName>Protector Powertrain</fullName>
+                <default>false</default>
+                <label>Protector Powertrain</label>
+            </value>
+            <value>
+                <fullName>Standard New</fullName>
+                <default>false</default>
+                <label>Standard New</label>
+            </value>
+            <value>
+                <fullName>Standard Used</fullName>
+                <default>false</default>
+                <label>Standard Used</label>
+            </value>
+            <value>
+                <fullName>Superior FL</fullName>
+                <default>false</default>
+                <label>Superior FL</label>
+            </value>
+            <value>
+                <fullName>Superior FTP</fullName>
+                <default>false</default>
+                <label>Superior FTP</label>
+            </value>
+            <value>
+                <fullName>Superior IO</fullName>
+                <default>false</default>
+                <label>Superior IO</label>
+            </value>
+            <value>
+                <fullName>Superior M2M FL</fullName>
+                <default>false</default>
+                <label>Superior M2M FL</label>
+            </value>
+            <value>
+                <fullName>Superior M2M FTP</fullName>
+                <default>false</default>
+                <label>Superior M2M FTP</label>
+            </value>
+            <value>
+                <fullName>Superior M2M IO</fullName>
+                <default>false</default>
+                <label>Superior M2M IO</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

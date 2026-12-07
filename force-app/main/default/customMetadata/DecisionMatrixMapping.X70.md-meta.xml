@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>70</label>
+    <protected>false</protected>
+    <values>
+        <field>Coverage_Level__c</field>
+        <value xsi:type="xsd:string">EZ Select</value>
+    </values>
+    <values>
+        <field>Decision_Matrix_Name__c</field>
+        <value xsi:type="xsd:string">EZ_M2M_DM_VSC_AMT_EZ_Select</value>
+    </values>
+    <values>
+        <field>Table_Name__c</field>
+        <value xsi:type="xsd:string">EZ M2M DM VSC AMT</value>
+    </values>
+</CustomMetadata>

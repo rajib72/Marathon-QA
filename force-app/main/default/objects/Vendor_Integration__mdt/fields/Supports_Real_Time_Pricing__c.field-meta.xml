@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Supports_Real_Time_Pricing__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Indicates whether this vendor currently provides a usable API for real-time parts-pricing retrieval.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>Enable only when real-time pricing capability has been confirmed. This field does not itself activate the vendor.</inlineHelpText>
+    <label>Supports Real-Time Pricing</label>
+    <type>Checkbox</type>
+</CustomField>

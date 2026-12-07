@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Required_Mapping_Values</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    ISBLANK(Mapping_Group__c),
+    ISBLANK(Internal_Value__c),
+    ISBLANK(Vendor_Value__c),
+    ISBLANK(Vendor__c),
+    ISBLANK(TEXT(Direction__c))
+)</errorConditionFormula>
+    <errorDisplayField>Direction__c</errorDisplayField>
+    <errorMessage>Vendor, Mapping Group, Direction, Internal Value, and Vendor Value are required.</errorMessage>
+</ValidationRule>

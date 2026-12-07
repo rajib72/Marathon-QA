@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Response_Body_Format__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Response Body Format</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>JSON</fullName>
+                <default>true</default>
+                <label>JSON</label>
+            </value>
+            <value>
+                <fullName>JSON_AS_TEXT</fullName>
+                <default>false</default>
+                <label>JSON Returned as Text</label>
+            </value>
+            <value>
+                <fullName>PLAIN_TEXT</fullName>
+                <default>false</default>
+                <label>Plain Text</label>
+            </value>
+            <value>
+                <fullName>XML</fullName>
+                <default>false</default>
+                <label>XML</label>
+            </value>
+            <value>
+                <fullName>NO_CONTENT</fullName>
+                <default>false</default>
+                <label>No Content</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

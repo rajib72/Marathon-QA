@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Claim__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The Claim the estimate was uploaded to.</description>
+    <inlineHelpText>The Claim the estimate was uploaded to.</inlineHelpText>
+    <label>Claim</label>
+    <referenceTo>Claim</referenceTo>
+    <relationshipLabel>Estimate Extractions</relationshipLabel>
+    <relationshipName>Estimate_Extractions</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

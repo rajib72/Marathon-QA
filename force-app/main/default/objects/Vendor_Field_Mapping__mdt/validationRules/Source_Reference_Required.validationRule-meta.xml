@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source_Reference_Required</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    OR(
+        ISPICKVAL(
+            Source_Type__c,
+            &quot;VENDOR_CONFIGURATION&quot;
+        ),
+        ISPICKVAL(
+            Source_Type__c,
+            &quot;SECURE_CREDENTIAL&quot;
+        ),
+        ISPICKVAL(
+            Source_Type__c,
+            &quot;PRIOR_ENDPOINT_RESPONSE&quot;
+        ),
+        ISPICKVAL(
+            Source_Type__c,
+            &quot;RUNTIME_SYSTEM&quot;
+        )
+    ),
+    ISBLANK(Source_Reference__c)
+)</errorConditionFormula>
+    <errorMessage>Enter a Source Reference for the selected Source Type.</errorMessage>
+</ValidationRule>

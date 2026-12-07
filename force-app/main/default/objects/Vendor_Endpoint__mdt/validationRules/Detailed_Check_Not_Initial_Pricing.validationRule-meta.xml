@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Detailed_Check_Not_Initial_Pricing</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(
+        Operation__c,
+        &quot;DETAILED_PRICE_CHECK&quot;
+    ),
+    ISPICKVAL(
+        Invocation_Policy__c,
+        &quot;INITIAL_PRICING&quot;
+    )
+)</errorConditionFormula>
+    <errorMessage>Detailed Price Check cannot be configured as an initial pricing operation.</errorMessage>
+</ValidationRule>

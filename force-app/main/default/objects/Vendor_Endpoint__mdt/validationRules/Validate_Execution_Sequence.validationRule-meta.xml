@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Execution_Sequence</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    ISBLANK(Execution_Sequence__c),
+    Execution_Sequence__c &lt;= 0
+)</errorConditionFormula>
+    <errorMessage>Execution Sequence must be greater than zero.</errorMessage>
+</ValidationRule>

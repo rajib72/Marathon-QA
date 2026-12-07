@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Internal_Field_Code</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(
+    REGEX(
+        Internal_Field_Code__c,
+        &quot;^[A-Z][A-Z0-9_]*$&quot;
+    )
+)</errorConditionFormula>
+    <errorMessage>Internal Field Code must contain uppercase letters, numbers, and underscores only.</errorMessage>
+</ValidationRule>

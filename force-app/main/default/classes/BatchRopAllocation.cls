@@ -1,10 +1,11 @@
 /**
  * Revised BatchRopAllocation QA candidate.
- * BATCH_SIZE/MAX_ITERATIONS preserved. Requires new ROP fields.
+ * QA hotfix: one ROP per Batch execute transaction for failure isolation.
+ * MAX_ITERATIONS and all financial/queue/rollback logic unchanged.
  */
 public class BatchRopAllocation implements Database.Batchable<sObject>, Database.Stateful {
     public static final Integer MAX_ITERATIONS = 20;
-    public static final Integer BATCH_SIZE = 5;
+    public static final Integer BATCH_SIZE = 1;
     private static final String ROP_FIELDS =
         'Id, Cancel_Date__c, Contract__c, Contract__r.Cancel_Effective_Date__c, ' +
         'ROP_Amount_Calculated__c, Cancel_Fee__c, CreatedDate, Time_Processed__c, ' +
@@ -28,7 +29,7 @@ public class BatchRopAllocation implements Database.Batchable<sObject>, Database
     }
     public Database.QueryLocator start(Database.BatchableContext bc) {
         String q = 'SELECT ' + ROP_FIELDS + ' FROM ROP__c WHERE ' + ROP_FILTER;
-        if (Test.isRunningTest()) q += ' LIMIT 200';
+        if (Test.isRunningTest()) q += ' LIMIT ' + BATCH_SIZE;
         return Database.getQueryLocator(q);
     }
     public void execute(Database.BatchableContext bc, List<ROP__c> scope) {

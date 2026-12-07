@@ -34,7 +34,7 @@ implements Database.Batchable<sObject>, Database.Stateful {
     
     // ── Shared query fields (single source of truth for both query modes) ─
     
-    
+    @TestVisible
     private static final String INS_POLICY_FIELDS =
         
         
@@ -53,7 +53,7 @@ implements Database.Batchable<sObject>, Database.Stateful {
         + 'Contract_Term_Months__c, Premium_Tax_Old__c, MBI_Seller_Commission__c, '
         
         
-        + 'Reserve__c, Written_Reserve__c, Reinstatement_Date__c, '
+        + 'Reserve__c, Written_Reserve__c, CLIP_Fee__c, CLIP_Fee_Old__c, Reinstatement_Date__c, '
         
         
         + 'Options_Cost__c, Surcharge_Cost__c, Allocation_Expense_Amount__c, '

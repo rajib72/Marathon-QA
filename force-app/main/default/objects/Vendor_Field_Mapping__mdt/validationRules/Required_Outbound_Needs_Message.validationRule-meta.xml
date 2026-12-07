@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Required_Outbound_Needs_Message</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(Direction__c, &quot;OUTBOUND&quot;),
+    OR(
+        ISPICKVAL(Requirement_Mode__c, &quot;REQUIRED&quot;),
+        ISPICKVAL(Requirement_Mode__c, &quot;CONDITIONAL&quot;)
+    ),
+    ISBLANK(Validation_Message__c)
+)</errorConditionFormula>
+    <errorMessage>A required outbound mapping must have a Validation Message.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Secure_Source_Must_Be_Sensitive</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(
+        Source_Type__c,
+        &quot;SECURE_CREDENTIAL&quot;
+    ),
+    OR(
+        NOT(Sensitive__c),
+        NOT(
+            ISPICKVAL(
+                Direction__c,
+                &quot;OUTBOUND&quot;
+            )
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>Secure Credential mappings must be outbound and marked Sensitive.</errorMessage>
+</ValidationRule>

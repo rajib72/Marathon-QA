@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All_Coverage_Levels</fullName>
+    <columns>NAME</columns>
+    <columns>Purchase_Type__c</columns>
+    <columns>Labor_Rate_Max__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>All Coverage Levels</label>
+</ListView>

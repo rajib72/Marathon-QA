@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Descriptor__c</fullName>
+    <description>The descriptor indicate the type of allocation</description>
+    <label>Descriptor</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Admin Cancel Fee</fullName>
+                <default>false</default>
+                <label>Admin Cancel Fee</label>
+            </value>
+            <value>
+                <fullName>Admin Fee</fullName>
+                <default>false</default>
+                <label>Admin Fee</label>
+            </value>
+            <value>
+                <fullName>Agent Commission</fullName>
+                <default>false</default>
+                <label>Agent Commission</label>
+            </value>
+            <value>
+                <fullName>ARF Fee</fullName>
+                <default>false</default>
+                <label>ARF Fee</label>
+            </value>
+            <value>
+                <fullName>Broker Commission</fullName>
+                <default>false</default>
+                <label>Broker Commission</label>
+            </value>
+            <value>
+                <fullName>Ceding Fee</fullName>
+                <default>false</default>
+                <label>Ceding Fee</label>
+            </value>
+            <value>
+                <fullName>CLIP Fee</fullName>
+                <default>false</default>
+                <label>CLIP Fee</label>
+            </value>
+            <value>
+                <fullName>Fulfillment Fee</fullName>
+                <default>false</default>
+                <label>Fulfillment Fee</label>
+            </value>
+            <value>
+                <fullName>Maintenance Admin Fee</fullName>
+                <default>false</default>
+                <label>Maintenance Admin Fee</label>
+            </value>
+            <value>
+                <fullName>Obligor Fee</fullName>
+                <default>false</default>
+                <label>Obligor Fee</label>
+            </value>
+            <value>
+                <fullName>Offset Surplus</fullName>
+                <default>false</default>
+                <label>Offset Surplus</label>
+            </value>
+            <value>
+                <fullName>Premium Refund</fullName>
+                <default>false</default>
+                <label>Premium Refund</label>
+            </value>
+            <value>
+                <fullName>Premium Tax</fullName>
+                <default>false</default>
+                <label>Premium Tax</label>
+            </value>
+            <value>
+                <fullName>Processing Fee</fullName>
+                <default>false</default>
+                <label>Processing Fee</label>
+            </value>
+            <value>
+                <fullName>Reserve</fullName>
+                <default>false</default>
+                <label>Reserve</label>
+            </value>
+            <value>
+                <fullName>Reserve Pack</fullName>
+                <default>false</default>
+                <label>Reserve Pack</label>
+            </value>
+            <value>
+                <fullName>Retention/Collection Fee</fullName>
+                <default>false</default>
+                <label>Retention/Collection Fee</label>
+            </value>
+            <value>
+                <fullName>Roadside Fee</fullName>
+                <default>false</default>
+                <label>Roadside Fee</label>
+            </value>
+            <value>
+                <fullName>Seller Commission</fullName>
+                <default>false</default>
+                <label>Seller Commission</label>
+            </value>
+            <value>
+                <fullName>System Fee</fullName>
+                <default>false</default>
+                <label>System Fee</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

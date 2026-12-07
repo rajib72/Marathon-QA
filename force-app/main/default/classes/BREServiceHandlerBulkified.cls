@@ -1289,6 +1289,11 @@ public class BREServiceHandlerBulkified {
         
         Http http = new Http();
         HttpResponse res = http.send(req);
+        //Added System.debug to test
+        System.debug(LoggingLevel.ERROR, 'BRE HTTP STATUS: ' + res.getStatusCode());
+        System.debug(LoggingLevel.ERROR, 'BRE HTTP STATUS MESSAGE: ' + res.getStatus());
+        System.debug(LoggingLevel.ERROR, 'BRE HTTP RESPONSE BODY: ' + res.getBody());
+        //--
         
         if (res.getStatus() == 'Created' || res.getStatusCode() == 200 || res.getStatusCode() == 201) {
             return res.getBody();

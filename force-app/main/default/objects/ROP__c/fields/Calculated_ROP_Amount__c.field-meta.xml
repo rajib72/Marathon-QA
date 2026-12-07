@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Calculated_ROP_Amount__c</fullName>
+    <description>ROP From DSI Sys (from ROP File Export)</description>
+    <formula>IF(OR(Legacy_ROP_Amount__c &lt;= 0,ISBLANK(Legacy_ROP_Amount__c)),(Dealer_Cost__c * Cancel_Percent__c ) - Contract__r.Calculated_Non_Refundable__c, Legacy_ROP_Amount__c)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Calculated ROP Amount Old</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

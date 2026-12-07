@@ -1,7 +1,7 @@
 @RestResource(UrlMapping='/QuoteRequestServiceHome/*')
 global class QuoteServiceHome {
 
-    @TestVisible
+@TestVisible
 private static Quote_Client_Config__mdt clientConfig;
     
     public static Map<String, Map<String,String>> responseMap = new Map<String, Map<String,String>>();
@@ -48,7 +48,7 @@ if (clientConfig == null) {
     response.responseBody = Blob.valueOf(responseStr);
     return;
 }
-            
+             validateClientConfig(clientConfig);
             // Clear previous transaction/test data
 responseMap.clear();
 responseMapList.clear();
@@ -93,9 +93,21 @@ if(!Test.isRunningTest()) {
                     for(Map<String,String> rateRow : responseMapList.get(key)){
                         
                         
+                        String termMonths = rateRow.get('TermMonths');
                         
+                        // Skip 12-month quotes for Endurance and Reliant Home Warranty
+// Skip 12-month quotes when disabled for the configured client
+if (
+    !clientConfig.Allow_12_Month_Quotes__c &&
+    termMonths == '12'
+) {
+    System.debug(
+        'Skipping 12-month quote for client = '
+        + req.Client
+    );
 
-
+    continue;
+}
                         
                         // Set contract term based on M2M configuration or client default term.
                         
@@ -117,34 +129,19 @@ q.CoverageLevel = responseMap.get(key).get('CoverageLevel');
 
 String coverage = q.CoverageLevel;
 
-// Determine the only coverage level permitted for the requested state.
-String expectedCoverage = getExpectedCoverageLevel(
-    req.OriginalState,
-    clientConfig
-);
-
-
-Boolean isM2MProduct =
-    q.Product != null &&
-    q.Product.toUpperCase().contains('M2M');
-
-if (
-    String.isBlank(coverage) ||
-    (!isM2MProduct &&
-     !coverage.trim().equalsIgnoreCase(expectedCoverage))
-) {
-    System.debug(
-        'Skipping quote due to state-based coverage validation. ' +
-        'Client = ' + req.Client +
-        ', OriginalState = ' + req.OriginalState +
-        ', Actual Coverage = ' + coverage +
-        ', Expected Coverage = ' + expectedCoverage +
-        ', Is M2M = ' + isM2MProduct
-    );
-
+if(String.isBlank(coverage)){
     continue;
 }
 
+String stateUpper = req.OriginalState != null ? req.OriginalState.trim().toUpperCase() : '';
+String covLower = coverage.toLowerCase();
+if(stateUpper == 'FL' && !covLower.contains('fl')){
+    continue;
+} else if(stateUpper == 'CA' && !covLower.contains('io')){
+    continue;
+} else if(stateUpper != 'FL' && stateUpper != 'CA' && !covLower.contains('ftp')){
+    continue;
+}
 
 
 /*************** QUOTE FILTER DEBUG START ***************/
@@ -201,7 +198,6 @@ System.debug('==============================================');
 
 /*************** QUOTE FILTER DEBUG END ***************/
                         
-     
 if(
     clientConfig.Allow_M2M__c &&
     q.Product != null &&
@@ -217,23 +213,7 @@ else{
             String.valueOf(clientConfig.Default_Contract_Term__c)
         );
 }
-
-// NEW CODE: Client-specific 12-month quote restriction
-if (
-    !clientConfig.Allow_12_Month_Quotes__c &&
-    q.ContractTermMonths == 12 &&
-    (q.Product == null ||
-     !q.Product.toUpperCase().contains('M2M'))
-) {
-    System.debug(
-        'Skipping 12-month quote for client = ' +
-        req.Client +
-        ', Product = ' + q.Product
-    );
-
-    continue;
-}
-                   
+                        
                         String valDaysStr =
     responseMap.get(key).get('ValidationDays');
 
@@ -323,12 +303,10 @@ q.ValidationDays =
                 }
             }
             
-            // 2. NEW CHECK: If the user passed bad inputs (like "Single Familys"), quotes will be empty!
-            if (quotes.isEmpty()) {
-    throw new HWValidationException(
-        'No quotes found for the supplied criteria.'
-    );
-}
+            // 2. If no eligible quotes were calculated, return a proper message
+            if(quotes.isEmpty()){
+                throw new HWValidationException('No quotes available for the requested criteria.');
+            }
             
             res.quotes = quotes;
             System.debug('============= FINAL QUOTES =============');
@@ -359,181 +337,6 @@ q.ValidationDays =
             response.responseBody = Blob.valueOf(responseStr);
         }
     }
-
-    //Added by Joyita Sarkar 22.10.26
-    // ============================================================
-// INTERNAL QUOTE RETRIEVAL FOR LWC
-// Add immediately after processQuoteRequest()
-// and before setup()
-// ============================================================
-public static List<HWQuote> getQuotesForInternalRequest(
-    String client,
-    String state,
-    String residenceType,
-    String product,
-    List<String> options
-) {
-    if (String.isBlank(client) ||
-        String.isBlank(state) ||
-        String.isBlank(residenceType)) {
-        throw new AuraHandledException(
-            'Client, State, and Residence Type are required.'
-        );
-    }
-
-    RestRequest previousRequest = RestContext.request;
-    RestResponse previousResponse = RestContext.response;
-
-    try {
-        // Prepare an internal request using the existing REST contract.
-        HWRequest requestData = new HWRequest();
-        requestData.Client = client;
-        requestData.OriginalState = state;
-        requestData.ResidenceType = residenceType;
-
-        RestRequest internalRequest = new RestRequest();
-        internalRequest.requestUri = '/services/apexrest/QuoteRequestServiceHome/';
-        internalRequest.httpMethod = 'POST';
-        internalRequest.addHeader('Content-Type', 'application/json');
-        internalRequest.requestBody = Blob.valueOf(
-            JSON.serialize(requestData)
-        );
-
-        RestResponse internalResponse = new RestResponse();
-
-        RestContext.request = internalRequest;
-        RestContext.response = internalResponse;
-
-        // Reuse the existing Home Warranty quote calculation.
-        processQuoteRequest();
-
-        if (internalResponse.responseBody == null) {
-            throw new AuraHandledException(
-                'Home Warranty quote service returned an empty response.'
-            );
-        }
-
-        HWResponse responseData = (HWResponse) JSON.deserialize(
-            internalResponse.responseBody.toString(),
-            HWResponse.class
-        );
-
-        if (responseData == null ||
-            responseData.quotes == null ||
-            responseData.quotes.isEmpty()) {
-            String errorMessage =
-                responseData != null &&
-                String.isNotBlank(responseData.error)
-                ? responseData.error
-                : 'No Home Warranty quotes were returned.';
-
-            throw new AuraHandledException(errorMessage);
-        }
-
-        // Return all calculated quotes if no product filter is supplied.
-        List<HWQuote> filteredQuotes = new List<HWQuote>();
-
-        for (HWQuote quote : responseData.quotes) {
-            if (quote == null) {
-                continue;
-            }
-
-            if (String.isBlank(product) ||
-                (quote.Product != null &&
-                 quote.Product.equalsIgnoreCase(product))) {
-                filteredQuotes.add(quote);
-            }
-        }
-//added by Joyita Sarkar 10.11.26
-        System.debug('Selected Product = [' + product + ']');
-        System.debug('Returned Home Quotes = ' + responseData.quotes.size());
-
-        for (HWQuote quote : responseData.quotes) {
-            System.debug(
-                'Dealer Program = ' + quote.DealerProgramId +
-                ', Returned Product = [' + quote.Product + ']'
-            );
-        }
-
-        if (filteredQuotes.isEmpty()) {
-            throw new AuraHandledException(
-                'No Home Warranty quotes were found for product: ' +
-                product
-            );
-        }
-
-        return filteredQuotes;
-
-    } catch (AuraHandledException e) {
-        throw e;
-    } catch (Exception e) {
-        System.debug(
-            LoggingLevel.ERROR,
-            'Internal Home Warranty quote error: ' +
-            e.getMessage() + '\n' + e.getStackTraceString()
-        );
-
-        throw new AuraHandledException(
-            'Unable to retrieve Home Warranty quotes. ' +
-            e.getMessage()
-        );
-    } finally {
-        // Restore the caller's REST context.
-        RestContext.request = previousRequest;
-        RestContext.response = previousResponse;
-    }
-}
-private static String getExpectedCoverageLevel(
-    String originalState,
-    Quote_Client_Config__mdt config
-) {
-    if (String.isBlank(originalState)) {
-        throw new HWValidationException(
-            'OriginalState is required.'
-        );
-    }
-
-    String state = originalState.trim().toUpperCase();
-
-    // First, check the client-specific metadata mapping.
-    if (config != null &&
-        String.isNotBlank(config.State_Coverage_Mapping__c)) {
-
-        for (String mapping :
-             config.State_Coverage_Mapping__c.split(';')) {
-
-            List<String> parts = mapping.split('=');
-
-            if (parts.size() == 2 &&
-                parts[0].trim().equalsIgnoreCase(state) &&
-                String.isNotBlank(parts[1])) {
-
-                String mappedCoverage = parts[1].trim();
-
-                System.debug(
-                    'State Coverage Mapping from CMDT: ' +
-                    'Client = ' + config.Client_Name__c +
-                    ', State = ' + state +
-                    ', Coverage = ' + mappedCoverage
-                );
-
-                return mappedCoverage;
-            }
-        }
-    }
-
-    // Preserve the existing behavior when no metadata
-    // mapping is configured for the requested state.
-    if (state == 'FL') {
-        return 'Superior FL';
-    }
-    else if (state == 'CA') {
-        return 'Superior IO';
-    }
-    else {
-        return 'Superior FTP';
-    }
-}
     
 public static void setup(
     HWRequest req,
@@ -566,8 +369,8 @@ public static void setup(
         allocationCostLookup(req.Client);
     }
 }
-    
-private static Quote_Client_Config__mdt getClientConfig(String clientName) {
+    private static Quote_Client_Config__mdt getClientConfig(String clientName) {
+
     if (String.isBlank(clientName)) {
         return null;
     }
@@ -575,57 +378,93 @@ private static Quote_Client_Config__mdt getClientConfig(String clientName) {
     for (Quote_Client_Config__mdt config :
          Quote_Client_Config__mdt.getAll().values()) {
 
-        System.debug('Requested Client Name: [' + clientName + ']');
-        System.debug('Metadata Developer Name: ' + config.DeveloperName);
-        System.debug('Metadata Client Name: [' + config.Client_Name__c + ']');
-        System.debug('Metadata Active: ' + config.Active__c);
-
         if (config.Active__c &&
             String.isNotBlank(config.Client_Name__c) &&
             config.Client_Name__c.equalsIgnoreCase(clientName)) {
+
             return config;
         }
     }
 
     return null;
 }
+    private static void validateClientConfig(
+    Quote_Client_Config__mdt config
+){
 
- 
+    if(config == null){
+        throw new HWValidationException(
+            'Client configuration not found.'
+        );
+    }
+
+    if(!config.Active__c){
+        throw new HWValidationException(
+            'Client configuration is inactive.'
+        );
+    }
+
+    if(String.isBlank(config.Dealer_Lookup_Matrix__c)){
+        throw new HWValidationException(
+            'Dealer Lookup Matrix is not configured for client.'
+        );
+    }
+
+    if(String.isBlank(config.Coverage_Matrix__c)){
+        throw new HWValidationException(
+            'Coverage Matrix is not configured for client.'
+        );
+    }
+
+    if(String.isBlank(config.State_Matrix__c)){
+        throw new HWValidationException(
+            'State Matrix is not configured for client.'
+        );
+    }
+}
     
     
     // DEALER LOOKUP
+
 public static void dealerCodeLookup(
     String client,
     String dealerLookupMatrixName,
     String stateMatrixName
 ){
+    DateTime nowDt = System.now();
     List<CalculationMatrix> dealerLookupRec = [
         SELECT Id,
             (
                 SELECT Id
                 FROM CalculationMatrixVersions
                 WHERE IsEnabled = TRUE
-                AND EndDateTime = NULL
+                AND (EndDateTime = NULL OR EndDateTime > :nowDt)
+                ORDER BY Rank ASC, StartDateTime DESC
                 LIMIT 1
             )
         FROM CalculationMatrix
         WHERE UniqueName = :dealerLookupMatrixName
     ];
 
-    if (
-    dealerLookupRec.isEmpty() ||
-    dealerLookupRec[0].CalculationMatrixVersions.isEmpty()
-) {
-    throw new HWValidationException(
-        'Dealer Lookup Matrix is missing or has no active version: '
-        + dealerLookupMatrixName
-    );
-}
+    if(
+        dealerLookupRec.isEmpty() ||
+        dealerLookupRec[0].CalculationMatrixVersions.isEmpty()
+    ) {
+        throw new HWValidationException(
+            'Dealer Lookup Matrix is missing or has no active version: '
+            + dealerLookupMatrixName
+        );
+    }
+
+    String selectedVersionId =
+        dealerLookupRec[0].CalculationMatrixVersions[0].Id;
+
+    System.debug('Selected Dealer Lookup Version = ' + selectedVersionId);
 
     String responseBody =
         ContractUtility.fetchLookupTableRows(
             dealerLookupRec[0].Id,
-            dealerLookupRec[0].CalculationMatrixVersions[0].Id
+            selectedVersionId
         );
 
     Map<String, Object> jsonMap =
@@ -633,6 +472,57 @@ public static void dealerCodeLookup(
 
     List<Object> rows =
         (List<Object>) jsonMap.get('rows');
+
+    Set<String> validCoverages = new Set<String>();
+    String requestedState = hwMap.get('OriginalState');
+    if(String.isNotBlank(requestedState)){
+        requestedState = requestedState.trim().toUpperCase();
+    }
+
+    // 1. Check custom metadata mapping if explicitly defined for this state
+    if(clientConfig != null &&
+       String.isNotBlank(clientConfig.State_Coverage_Mapping__c)) {
+
+        for(String mapping :
+            clientConfig.State_Coverage_Mapping__c.split(';')) {
+
+            List<String> parts = mapping.split('=');
+
+            if(parts.size() == 2 &&
+               parts[0].trim().equalsIgnoreCase(requestedState)) {
+
+                for(String cov : parts[1].split(',')) {
+                    String trimmedCov = cov.trim();
+                    validCoverages.add(trimmedCov.toLowerCase());
+                    // If mapping specifies "Superior FL", also automatically permit "Superior M2M FL"
+                    if(trimmedCov.toLowerCase().startsWith('superior ') && !trimmedCov.toLowerCase().contains('m2m')) {
+                        validCoverages.add(trimmedCov.toLowerCase().replaceFirst('superior\\s+', 'superior m2m '));
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    // 2. Strict State-to-Coverage rules:
+    // - FL -> only 'Superior FL' and 'Superior M2M FL'
+    // - CA -> only 'Superior IO' and 'Superior M2M IO'
+    // - Others -> only 'Superior FTP' and 'Superior M2M FTP'
+    if(validCoverages.isEmpty()){
+        if(requestedState == 'FL'){
+            validCoverages.add('superior fl');
+            validCoverages.add('superior m2m fl');
+        } else if(requestedState == 'CA'){
+            validCoverages.add('superior io');
+            validCoverages.add('superior m2m io');
+        } else {
+            validCoverages.add('superior ftp');
+            validCoverages.add('superior m2m ftp');
+        }
+    }
+
+    System.debug('Requested State = ' + requestedState);
+    System.debug('Valid State Coverages = ' + validCoverages);
 
     for(Object data : rows){
 
@@ -642,120 +532,80 @@ public static void dealerCodeLookup(
         Map<String, Object> rowData =
             (Map<String, Object>) row.get('rowData');
 
-       String matrixClient = rowData.get('Client') == null
-    ? ''
-    : String.valueOf(rowData.get('Client')).trim();
+        String matrixClient =
+            rowData.get('Client') == null
+            ? ''
+            : String.valueOf(rowData.get('Client')).trim();
 
-if (matrixClient.equalsIgnoreCase(
-    client == null ? '' : client.trim()
-)) {
-
-            String dealerId =
-                String.valueOf(rowData.get('DealerProgramId'));
-
-            String coverageLvl =
-                String.valueOf(rowData.get('CoverageLevel'));
-
-            String rateSet =
-                String.valueOf(rowData.get('RateSet'));
-
-            String optionSet =
-                String.valueOf(rowData.get('OptionSets'));
-
-            Map<String,String> colMap =
-                new Map<String,String>();
-
-            colMap.put(
-                'Product',
-                String.valueOf(rowData.get('Product'))
-            );
-
-            colMap.put(
-                'CoverageLevel',
-                coverageLvl
-            );
-
-            colMap.put(
-                'RateSet',
-                rateSet
-            );
-
-            colMap.put(
-                'OptionSets',
-                optionSet
-            );
-
-            System.debug(
-                '===== STATE MATRIX CONFIG CHECK ====='
-            );
-
-            System.debug(
-                'Client = ' + client
-            );
-
-            // CHANGED: use method parameter instead of global clientConfig
-            System.debug(
-                'Configured State Matrix = ' + stateMatrixName
-            );
-
-            System.debug(
-                'Dealer Matrix StateSet = ' + rowData.get('StateSet')
-            );
-
-            System.debug(
-                '===================================='
-            );
-
-            String stateSetUniqueName = stateMatrixName;
-
-            colMap.put(
-                'StateSet',
-                stateSetUniqueName
-            );
-
-            stateSetMatrixSet.add(
-                stateSetUniqueName
-            );
-
-            responseMap.put(
-                dealerId,
-                colMap
-            );
-
-            System.debug(
-                '================ DEALER LOOKUP ================'
-            );
-
-            System.debug(
-                'DealerProgramId = ' + dealerId
-            );
-
-            System.debug(
-                'Product = ' + colMap.get('Product')
-            );
-
-            System.debug(
-                'Coverage = ' + coverageLvl
-            );
-
-            System.debug(
-                'RateSet = ' + rateSet
-            );
-
-            System.debug(
-                'OptionSet = ' + optionSet
-            );
-
-            System.debug(
-                'StateSet = ' + stateSetUniqueName
-            );
-
-            System.debug(
-                '==============================================='
-            );
+        if(!matrixClient.equalsIgnoreCase(
+            client == null ? '' : client.trim()
+        )) {
+            continue;
         }
+
+        String dealerId =
+            String.valueOf(rowData.get('DealerProgramId'));
+
+        String coverageLvl =
+            String.valueOf(rowData.get('CoverageLevel'));
+
+        String product =
+            String.valueOf(rowData.get('Product'));
+
+        Boolean isM2M =
+            product != null &&
+            product.toUpperCase().contains('M2M');
+
+        // Apply state-based coverage filtering
+        if(
+            String.isBlank(coverageLvl) ||
+            !validCoverages.contains(coverageLvl.trim().toLowerCase())
+        ) {
+            System.debug(
+                'Skipping Dealer Program = ' + dealerId +
+                ', Coverage = ' + coverageLvl +
+                ', Valid Coverages = ' + validCoverages
+            );
+            continue;
+        }
+
+        String rateSet =
+            String.valueOf(rowData.get('RateSet'));
+
+        String optionSet =
+            String.valueOf(rowData.get('OptionSets'));
+
+        Map<String,String> colMap =
+            new Map<String,String>();
+
+        colMap.put('Product', product);
+        colMap.put('CoverageLevel', coverageLvl);
+        colMap.put('RateSet', rateSet);
+        colMap.put('OptionSets', optionSet);
+
+        String stateSetUniqueName = stateMatrixName;
+
+        colMap.put('StateSet', stateSetUniqueName);
+
+        stateSetMatrixSet.add(stateSetUniqueName);
+
+        responseMap.put(dealerId, colMap);
+
+        System.debug(
+            'Selected DealerProgramId = ' + dealerId +
+            ', Product = ' + product +
+            ', Coverage = ' + coverageLvl +
+            ', RateSet = ' + rateSet
+        );
+    }
+
+    if(responseMap.isEmpty()) {
+        throw new HWValidationException(
+            'No dealer programs found for the supplied client and state.'
+        );
     }
 }
+
     
     // OPTIONS LOOKUP
     public static void optionsCostLookupHW() {
@@ -788,9 +638,10 @@ System.debug('================================');
         
         if(!dealerCodeDetailsMap.isEmpty()) {
             Map<String, String> versionIdtoMatrixName = new Map<String, String>();
+            DateTime nowDt = System.now();
             
             for(CalculationMatrix matrixRecord : [
-                SELECT Id, UniqueName, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND EndDateTime = NULL LIMIT 1) 
+                SELECT Id, UniqueName, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND (EndDateTime = NULL OR EndDateTime > :nowDt) ORDER BY LastModifiedDate DESC LIMIT 1) 
                 FROM CalculationMatrix WHERE UniqueName IN :dealerCodeDetailsMap.keySet()
             ]) {
                 if (!matrixRecord.CalculationMatrixVersions.isEmpty()) {
@@ -853,180 +704,109 @@ System.debug('==============================');
     
     // RATE MATRIX
     public static void rateCostLookupHW(){
-        Map<String, List<String>> dealerCodeToMatrix = new Map<String, List<String>>();
-        
-       for(String key : responseMap.keySet()){
+        Map<String, List<String>> dealerCodeToCandidates = new Map<String, List<String>>();
+        Set<String> allCandidateMatrixNames = new Set<String>();
 
-    String rateSet =
-        responseMap.get(key).get('RateSet');
+        for(String key : responseMap.keySet()){
+            String rateSet = responseMap.get(key).get('RateSet');
+            String coverage = responseMap.get(key).get('CoverageLevel');
 
-    String coverage =
-        responseMap.get(key).get('CoverageLevel');
+            System.debug('================ RATE MATRIX MAPPING ================');
+            System.debug('Dealer Code = ' + key);
+            System.debug('RateSet = ' + rateSet);
+            System.debug('Coverage = ' + coverage);
 
-    System.debug('================ RATE MATRIX MAPPING ================');
-    System.debug('Dealer Code = ' + key);
-    System.debug('RateSet = ' + rateSet);
-    System.debug('Coverage = ' + coverage);
+            List<DecisionMatrixMapping__mdt> mdts = fetchAllMetadataMatches(rateSet, coverage);
+            System.debug('CMDT Mapping Count = ' + mdts.size());
 
-    List<DecisionMatrixMapping__mdt> mdts =
-        fetchAllMetadataMatches(rateSet, coverage);
+            List<String> candidateNames = new List<String>();
+            if(Test.isRunningTest() && String.isNotBlank(testMatrixNameOverride)){
+                candidateNames.add(testMatrixNameOverride);
+            } else {
+                for(DecisionMatrixMapping__mdt mdt : mdts){
+                    if(String.isNotBlank(mdt.Decision_Matrix_Name__c)){
+                        candidateNames.add(mdt.Decision_Matrix_Name__c);
+                    }
+                }
+            }
 
-    System.debug('CMDT Mapping Count = ' + mdts.size());
+            if(candidateNames.isEmpty()){
+                System.debug('NO Decision Matrix Name found for RateSet=' + rateSet + ' Coverage=' + coverage);
+                continue;
+            }
 
-    if(mdts.isEmpty()){
-        System.debug(
-            'NO DecisionMatrixMapping found for RateSet='
-            + rateSet
-            + ' Coverage='
-            + coverage
-        );
-        continue;
-    }
-
-    String matrixName;
-
-    for(DecisionMatrixMapping__mdt mdt : mdts){
-
-        System.debug(
-            'CMDT Mapping -> DeveloperName='
-            + mdt.DeveloperName
-            + ' | Table='
-            + mdt.Table_Name__c
-            + ' | Coverage='
-            + mdt.Coverage_Level__c
-            + ' | Matrix='
-            + mdt.Decision_Matrix_Name__c
-        );
-
-        if(String.isNotBlank(mdt.Decision_Matrix_Name__c)){
-            matrixName = mdt.Decision_Matrix_Name__c;
-            break;
+            dealerCodeToCandidates.put(key, candidateNames);
+            allCandidateMatrixNames.addAll(candidateNames);
         }
-    }
 
-    if(String.isBlank(matrixName)){
-        System.debug(
-            'NO Decision Matrix Name found for RateSet='
-            + rateSet
-            + ' Coverage='
-            + coverage
-        );
-        continue;
-    }
+        if(allCandidateMatrixNames.isEmpty()) return;
 
-    if(Test.isRunningTest() &&
-       String.isNotBlank(testMatrixNameOverride)){
+        DateTime nowDt = System.now();
+        Map<String, String> activeMatrixToVersionId = new Map<String, String>();
 
-        matrixName = testMatrixNameOverride;
-    }
-
-    System.debug(
-        'FINAL RATE MATRIX SELECTED = '
-        + matrixName
-    );
-    System.debug(
-    'RATE MATRIX GROUPING | Dealer Code = ' + key +
-    ' | RateSet = ' + rateSet +
-    ' | Coverage = ' + coverage +
-    ' | Matrix = ' + matrixName
-);
-
-    if(!dealerCodeToMatrix.containsKey(matrixName)){
-        dealerCodeToMatrix.put(
-            matrixName,
-            new List<String>()
-        );
-    }
-
-    dealerCodeToMatrix.get(matrixName).add(key);
-}
-        
-        if(dealerCodeToMatrix.isEmpty()) return;
-        
         for(CalculationMatrix matrix : [
-            SELECT Id, UniqueName, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND EndDateTime = NULL LIMIT 1)
-            FROM CalculationMatrix WHERE UniqueName IN :dealerCodeToMatrix.keySet()
+            SELECT Id, UniqueName,
+                (SELECT Id, IsEnabled, EndDateTime 
+                 FROM CalculationMatrixVersions 
+                 WHERE IsEnabled = TRUE 
+                 AND (EndDateTime = NULL OR EndDateTime > :nowDt)
+                 ORDER BY LastModifiedDate DESC LIMIT 1)
+            FROM CalculationMatrix 
+            WHERE UniqueName IN :allCandidateMatrixNames
         ]){
-            if (matrix.CalculationMatrixVersions.isEmpty()) {
-    System.debug(
-        'NO ACTIVE MATRIX VERSION FOUND | Matrix = ' +
-        matrix.UniqueName
-    );
-    continue;
-}
-            String versionId = matrix.CalculationMatrixVersions[0].Id;
-            
+            if(!matrix.CalculationMatrixVersions.isEmpty()){
+                activeMatrixToVersionId.put(matrix.UniqueName, matrix.CalculationMatrixVersions[0].Id);
+            }
+        }
+
+        Map<String, List<String>> activeMatrixToDealerCodes = new Map<String, List<String>>();
+        for(String dealerCode : dealerCodeToCandidates.keySet()){
+            String chosenMatrix;
+            for(String candidate : dealerCodeToCandidates.get(dealerCode)){
+                if(activeMatrixToVersionId.containsKey(candidate)){
+                    chosenMatrix = candidate;
+                    break;
+                }
+            }
+            if(chosenMatrix != null){
+                System.debug('FINAL RATE MATRIX SELECTED for ' + dealerCode + ' = ' + chosenMatrix);
+                if(!activeMatrixToDealerCodes.containsKey(chosenMatrix)){
+                    activeMatrixToDealerCodes.put(chosenMatrix, new List<String>());
+                }
+                activeMatrixToDealerCodes.get(chosenMatrix).add(dealerCode);
+            } else {
+                System.debug('WARNING: No active CalculationMatrix version found for Dealer Code ' + dealerCode + ' among candidates: ' + dealerCodeToCandidates.get(dealerCode));
+            }
+        }
+
+        if(activeMatrixToDealerCodes.isEmpty()) return;
+
+        for(String matrixName : activeMatrixToDealerCodes.keySet()){
+            String versionId = activeMatrixToVersionId.get(matrixName);
+            if(String.isBlank(versionId)) continue;
+
             List<CalculationMatrixRow> matrixRows = [
                 SELECT InputData, OutputData FROM CalculationMatrixRow WHERE CalculationMatrixVersionId = :versionId
             ];
-            System.debug(
-    'MATRIX VERSION CHECK | Matrix = ' + matrix.UniqueName +
-    ' | Version Id = ' + versionId +
-    ' | Total Rows = ' + matrixRows.size()
-);
-            System.debug(
-    'MATRIX ROW COUNT | Matrix = ' + matrix.UniqueName +
-    ' | Rows = ' + matrixRows.size()
-);
-            
-            for(String dealerCode : dealerCodeToMatrix.get(matrix.UniqueName)){
+
+            for(String dealerCode : activeMatrixToDealerCodes.get(matrixName)){
                 System.debug('********************************');
-                System.debug('Rate Matrix Name = ' + matrix.UniqueName);
+                System.debug('Rate Matrix Name = ' + matrixName);
                 System.debug('********************************');
                 List<Map<String,String>> rowList = new List<Map<String,String>>();
                 String coverage = responseMap.get(dealerCode).get('CoverageLevel');
                 String residence = hwMap.get('ResidenceType');
-
-                Set<String> matchedTerms = new Set<String>();
-
-System.debug('===== RATE MATRIX TERM CHECK START =====');
-System.debug('Client = ' + clientConfig.Client_Name__c);
-System.debug('Dealer Code = ' + dealerCode);
-System.debug('Rate Matrix = ' + matrix.UniqueName);
-System.debug('Coverage = ' + coverage);
-System.debug('Residence = ' + residence);
                 
                 for(CalculationMatrixRow row : matrixRows){
                     Map<String,Object> input = (Map<String,Object>)JSON.deserializeUntyped(row.InputData);
                     Map<String,Object> output = (Map<String,Object>)JSON.deserializeUntyped(row.OutputData);
                     
-String inputCoverage = input.get('CoverageName') == null
-    ? ''
-    : String.valueOf(input.get('CoverageName')).trim();
-
-String inputRes = input.get('ResidenceType') == null
-    ? ''
-    : String.valueOf(input.get('ResidenceType'))
-        .replace(' ', '')
-        .toLowerCase();
+                    String inputCoverage = String.valueOf(input.get('CoverageName')).trim();
+                    String inputRes = String.valueOf(input.get('ResidenceType')).replace(' ','').toLowerCase();
                     String reqCoverage = coverage != null ? coverage.trim() : '';
                     String reqRes = residence != null ? residence.replace(' ','').toLowerCase() : '';
-                    System.debug(
-    'RATE ROW COMPARISON | DealerCode = ' + dealerCode +
-    ' | Matrix = ' + matrix.UniqueName +
-    ' | Matrix Coverage = [' + inputCoverage + ']' +
-    ' | Requested Coverage = [' + reqCoverage + ']' +
-    ' | Matrix Residence = [' + inputRes + ']' +
-    ' | Requested Residence = [' + reqRes + ']' +
-    ' | Coverage Match = ' + inputCoverage.equalsIgnoreCase(reqCoverage) +
-    ' | Residence Match = ' + inputRes.equalsIgnoreCase(reqRes)
-);
                     
                     if(inputCoverage.equalsIgnoreCase(reqCoverage) && inputRes.equalsIgnoreCase(reqRes)){
-                        String matrixTerm = input.get('TermMonths') == null
-    ? 'NULL'
-    : String.valueOf(input.get('TermMonths'));
-
-matchedTerms.add(matrixTerm);
-
-System.debug(
-    'MATCHED RATE ROW | Client = ' +
-    clientConfig.Client_Name__c +
-    ' | Dealer Code = ' + dealerCode +
-    ' | Coverage = ' + inputCoverage +
-    ' | Residence = ' + inputRes +
-    ' | TermMonths = ' + matrixTerm
-);
                         System.debug('---------------------------');
                         System.debug('Coverage = ' + inputCoverage);
                         System.debug('Residence = ' + inputRes);
@@ -1053,23 +833,7 @@ System.debug(
                         rowList.add(rateRow);
                     }
                 }
-                System.debug(
-    'MATCHED TERMS FOR DEALER ' +
-    dealerCode + ' = ' + matchedTerms
-);
-
-System.debug(
-    'TOTAL MATCHING RATE ROWS = ' + rowList.size()
-);
-
-System.debug('===== RATE MATRIX TERM CHECK END =====');
                 responseMapList.put(dealerCode, rowList);
-                System.debug(
-    'RESPONSE MAP LIST | Dealer Code = ' + dealerCode +
-    ' | Product = ' + responseMap.get(dealerCode).get('Product') +
-    ' | Coverage = ' + coverage +
-    ' | Matching Rows = ' + rowList.size()
-);
             }
         }
     }
@@ -1082,21 +846,14 @@ System.debug('===== RATE MATRIX TERM CHECK END =====');
         'Coverage Matrix is not configured for client.'
     );
 }
+        DateTime nowDt = System.now();
         List<CalculationMatrix> coverageRec = [
-            SELECT Id, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND EndDateTime = NULL LIMIT 1)
+            SELECT Id, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND (EndDateTime = NULL OR EndDateTime > :nowDt) ORDER BY LastModifiedDate DESC LIMIT 1)
             FROM CalculationMatrix
 WHERE UniqueName = :coverageMatrixName
         ];
         
-        if (
-    coverageRec.isEmpty() ||
-    coverageRec[0].CalculationMatrixVersions.isEmpty()
-) {
-    throw new HWValidationException(
-        'Coverage Matrix is missing or has no active version: '
-        + coverageMatrixName
-    );
-}
+        if(coverageRec.isEmpty() || coverageRec[0].CalculationMatrixVersions.isEmpty()) return;
         String responseBody = ContractUtility.fetchLookupTableRows(coverageRec[0].Id, coverageRec[0].CalculationMatrixVersions[0].Id);
     System.debug(
     '===== RAW OPTION MATRIX RESPONSE ====='
@@ -1247,16 +1004,12 @@ System.debug(
                     System.debug('Carrier Matched    = ' + carrierMatched);
                     
                     if(!carrierMatched){
-                        
                         System.debug(
                             'Skipped Carrier -> ' +
                             code.Descriptor__c
                         );
-                        
                         continue;
                     }
-                    
-                
                     
                     String amount = String.valueOf(code.Allocation_Amount__c);
                     
@@ -1266,16 +1019,8 @@ System.debug(
                             .replace('S','')
                             .trim();
                     }
-                    System.debug('===== ALLOCATION AMOUNT CALCULATION =====');
-System.debug('Descriptor = ' + code.Descriptor__c);
-System.debug('Configured Allocation Amount = ' + code.Allocation_Amount__c);
-System.debug('Rate Row PremiumTax = ' + rateRow.get('PremiumTax'));
-System.debug('Rate Row Commission = ' + rateRow.get('Commission'));
-System.debug('==========================================');
                     
 Decimal allocationAmount = 0;
-
-
 
 if(code.Descriptor__c.equalsIgnoreCase('Premium Tax')){
 
@@ -1324,10 +1069,7 @@ if(String.isNotBlank(allocationAmountStr)){
     }
 }
 }
-System.debug('===== CALCULATED ALLOCATION AMOUNT =====');
-System.debug('Descriptor = ' + code.Descriptor__c);
-System.debug('Calculated Allocation Amount = ' + allocationAmount);
-System.debug('========================================');
+
 
 if(
     !code.Descriptor__c.equalsIgnoreCase('Seller Commission')
@@ -1344,7 +1086,6 @@ if(
 
     optionCost += allocationAmount;
 }
-System.debug('Running Total Allocation = ' + optionCost);
 
 System.debug(
     'MATCHED -> '
@@ -1380,11 +1121,6 @@ System.debug(
                     'BasePrice',
                     String.valueOf(finalDealerCost)
                 );
-                System.debug('===== UPDATED RATE ROW =====');
-System.debug('Dealer Code = ' + key);
-System.debug('Term = ' + rateRow.get('TermMonths'));
-System.debug('Updated BasePrice = ' + rateRow.get('BasePrice'));
-System.debug('================================');
             }
         }
     }
@@ -1587,15 +1323,15 @@ gen.writeEndObject();
             
             gen.writeStringField('CoverageLevel', q.CoverageLevel);
             
-            gen.writeStringField('ContractTermMonths', String.valueOf(q.ContractTermMonths));
+            gen.writeNumberField('ContractTermMonths', q.ContractTermMonths);
             
-            gen.writeStringField('ValidationDays', String.valueOf(q.ValidationDays));
+            gen.writeNumberField('ValidationDays', q.ValidationDays);
             
-            gen.writeStringField('Deductible', q.Deductible == null ? '' : q.Deductible.setScale(2).toPlainString());
+            gen.writeNumberField('Deductible', q.Deductible);
             
-           gen.writeStringField('DealerCost', q.DealerCost == null ? '' : q.DealerCost.setScale(2).toPlainString());
+            gen.writeNumberField('DealerCost', q.DealerCost);
             
-           gen.writeStringField('MonthlyDealerCost', q.MonthlyDealerCost == null ? '' : q.MonthlyDealerCost.setScale(2).toPlainString());
+            gen.writeNumberField('MonthlyDealerCost', q.MonthlyDealerCost);
             
             gen.writeStringField('WaterWellPump', q.WaterWellPump);
             
@@ -1633,36 +1369,33 @@ gen.writeEndObject();
 ){
         
         if(stateSetMatrixSet.isEmpty()){
-            throw new HWValidationException('State Set not found for given request');
+            throw new HWValidationException('Quote Request Failed: State ' + req.OriginalState + ' is not on the State Set.');
         }
         
+        DateTime nowDt = System.now();
         List<CalculationMatrix> stateSetMatrixRec = [
             SELECT Id,
             UniqueName,
             (SELECT Id
              FROM CalculationMatrixVersions
              WHERE IsEnabled = TRUE
-             AND EndDateTime = NULL
+             AND (EndDateTime = NULL OR EndDateTime > :nowDt)
+             ORDER BY Rank ASC, StartDateTime DESC
              LIMIT 1)
             FROM CalculationMatrix
             WHERE UniqueName IN :stateSetMatrixSet
         ];
         System.debug('StateSet Matrix = ' + QuoteServiceHome.stateSetMatrixSet);
         
-      if (stateSetMatrixRec.isEmpty()) {
-    throw new HWValidationException(
-        'State Set matrix is not configured or was not found.'
-    );
-}
+        if(stateSetMatrixRec.isEmpty()){
+            throw new HWValidationException('Quote Request Failed: State ' + req.OriginalState + ' is not on the State Set.');
+        }
         
         for(CalculationMatrix matrix : stateSetMatrixRec){
             
-           if (matrix.CalculationMatrixVersions.isEmpty()) {
-    throw new HWValidationException(
-        'State Set matrix has no active version: ' +
-        matrix.UniqueName
-    );
-}
+            if(matrix.CalculationMatrixVersions.isEmpty()){
+                throw new HWValidationException('Quote Request Failed: State ' + req.OriginalState + ' is not on the State Set.');
+            }
             
             String versionId = matrix.CalculationMatrixVersions[0].Id;
             
@@ -1683,49 +1416,58 @@ System.debug(jsonMap);
 System.debug(rows);
             
             Boolean isActive = false;
+            Boolean stateFound = false;
             
-            for(Object data : rows){
-                
-                Map<String,Object> row =
-                    (Map<String,Object>)data;
-                
-                Map<String,Object> rowData =
-                    (Map<String,Object>)row.get('rowData');
-                
-                String stateFromMatrix =
-                    String.valueOf(rowData.get('State'));
-                
-                Object activeVal =
-                    rowData.get('Active');
-                
-               if (
-    stateFromMatrix != null &&
-    stateFromMatrix.trim().equalsIgnoreCase(
-        req.OriginalState.trim()
-    )
-) {
+            if(rows != null){
+                for(Object data : rows){
                     
-                    if(activeVal != null &&
-                       (Boolean.valueOf(activeVal) ||
-                        String.valueOf(activeVal).equalsIgnoreCase('true'))){
-                            
-                            isActive = true;
-                            
-                            // Read Carrier from State Set
-                            if(rowData.containsKey('Carrier')){
-                                hwMap.put(
-                                    'InsuranceCarrier',
-                                    String.valueOf(rowData.get('Carrier'))
-                                );
+                    Map<String,Object> row =
+                        (Map<String,Object>)data;
+                    
+                    Map<String,Object> rowData =
+                        (Map<String,Object>)row.get('rowData');
+                    
+                    String stateFromMatrix =
+                        String.valueOf(rowData.get('State'));
+                    
+                    Object activeVal =
+                        rowData.get('Active');
+                    
+                    if(stateFromMatrix != null && req.OriginalState != null &&
+                       stateFromMatrix.trim().equalsIgnoreCase(req.OriginalState.trim())){
+                        
+                        stateFound = true;
+                        
+                        if(activeVal != null &&
+                           (Boolean.valueOf(activeVal) ||
+                            String.valueOf(activeVal).equalsIgnoreCase('true'))){
+                                
+                                isActive = true;
+                                
+                                // Read Carrier from State Set
+                                if(rowData.containsKey('Carrier')){
+                                    hwMap.put(
+                                        'InsuranceCarrier',
+                                        String.valueOf(rowData.get('Carrier'))
+                                    );
+                                }
+                                
+                                System.debug('StateSet Row = ' + JSON.serializePretty(rowData));
+                                System.debug('Carrier from State Set = ' + rowData.get('Carrier'));
+                                System.debug('Saved in hwMap = ' + hwMap.get('InsuranceCarrier'));
+                                
+                                break;
                             }
-                            
-                            System.debug('StateSet Row = ' + JSON.serializePretty(rowData));
-                            System.debug('Carrier from State Set = ' + rowData.get('Carrier'));
-                            System.debug('Saved in hwMap = ' + hwMap.get('InsuranceCarrier'));
-                            
-                            break;
-                        }
+                    }
                 }
+            }
+            
+            if(!stateFound){
+                throw new HWValidationException(
+                    'Quote Request Failed: State '
+                    + req.OriginalState
+                    + ' is not on the State Set.'
+                );
             }
             
             if(!isActive){

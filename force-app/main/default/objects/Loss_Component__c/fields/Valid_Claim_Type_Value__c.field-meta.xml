@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Valid_Claim_Type_Value__c</fullName>
+    <externalId>false</externalId>
+    <formula>IF(AND(INCLUDES(Valid_Claim_Types__c, &apos;Roadside&apos;), INCLUDES(Valid_Claim_Types__c, &apos;Regular&apos;)),&apos;Roadside,Regular&apos;,
+IF(INCLUDES(Valid_Claim_Types__c, &apos;Roadside&apos;),&apos;Roadside&apos;,
+IF(INCLUDES(Valid_Claim_Types__c, &apos;Regular&apos;),&apos;Regular&apos;,&apos;&apos;)
+)
+)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Valid Claim Type Value</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

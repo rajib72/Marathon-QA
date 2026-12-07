@@ -1,0 +1,664 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Payee__c</fullName>
+    <description>The name of the Payee for the Allocation</description>
+    <label>Payee</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>ABC Title</fullName>
+                <default>false</default>
+                <label>ABC Title</label>
+            </value>
+            <value>
+                <fullName>Abenity</fullName>
+                <default>false</default>
+                <label>Abenity</label>
+            </value>
+            <value>
+                <fullName>Abenity (Reserve)</fullName>
+                <default>false</default>
+                <label>Abenity (Reserve)</label>
+            </value>
+            <value>
+                <fullName>AJ Gallagher</fullName>
+                <default>false</default>
+                <label>AJ Gallagher</label>
+            </value>
+            <value>
+                <fullName>AJ Gallagher (Reserve)</fullName>
+                <default>false</default>
+                <label>AJ Gallagher (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Altura Credit Union</fullName>
+                <default>false</default>
+                <label>Altura Credit Union</label>
+            </value>
+            <value>
+                <fullName>American Horse Council</fullName>
+                <default>false</default>
+                <label>American Horse Council</label>
+            </value>
+            <value>
+                <fullName>American Horse Council (Reserve)</fullName>
+                <default>false</default>
+                <label>American Horse Council (Reserve)</label>
+            </value>
+            <value>
+                <fullName>American Resource Insurance Company</fullName>
+                <default>false</default>
+                <label>American Resource Insurance Company</label>
+            </value>
+            <value>
+                <fullName>AmTrust Financial Services</fullName>
+                <default>false</default>
+                <label>AmTrust Financial Services</label>
+            </value>
+            <value>
+                <fullName>AmTrust Test</fullName>
+                <default>false</default>
+                <label>AmTrust Test</label>
+            </value>
+            <value>
+                <fullName>AmTrust Test (Reserve)</fullName>
+                <default>false</default>
+                <label>AmTrust Test (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Ascent Credit Union</fullName>
+                <default>false</default>
+                <label>Ascent Credit Union</label>
+            </value>
+            <value>
+                <fullName>Association of Mature American Citizens</fullName>
+                <default>false</default>
+                <label>Association of Mature American Citizens</label>
+            </value>
+            <value>
+                <fullName>Association of Mature American Citizens (Reserve)</fullName>
+                <default>false</default>
+                <label>Association of Mature American Citizens (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Athena Protection</fullName>
+                <default>false</default>
+                <label>Athena Protection</label>
+            </value>
+            <value>
+                <fullName>Athena Protection (Reserve)</fullName>
+                <default>false</default>
+                <label>Athena Protection (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Athens Administrative</fullName>
+                <default>false</default>
+                <label>Athens Administrative</label>
+            </value>
+            <value>
+                <fullName>Athens Financial Insurance Company, Inc</fullName>
+                <default>false</default>
+                <label>Athens Financial Insurance Company, Inc</label>
+            </value>
+            <value>
+                <fullName>Avibra, inc.</fullName>
+                <default>false</default>
+                <label>Avibra, inc.</label>
+            </value>
+            <value>
+                <fullName>Avibra, inc. (Reserve)</fullName>
+                <default>false</default>
+                <label>Avibra, inc. (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Benefit Focus</fullName>
+                <default>false</default>
+                <label>Benefit Focus</label>
+            </value>
+            <value>
+                <fullName>Benefit Focus (Reserve)</fullName>
+                <default>false</default>
+                <label>Benefit Focus (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Blue Ridge Indemnity Company</fullName>
+                <default>false</default>
+                <label>Blue Ridge Indemnity Company</label>
+            </value>
+            <value>
+                <fullName>Bob Chedville</fullName>
+                <default>false</default>
+                <label>Bob Chedville</label>
+            </value>
+            <value>
+                <fullName>Bridge Credit Union</fullName>
+                <default>false</default>
+                <label>Bridge Credit Union</label>
+            </value>
+            <value>
+                <fullName>CBC Federal Credit Union</fullName>
+                <default>false</default>
+                <label>CBC Federal Credit Union</label>
+            </value>
+            <value>
+                <fullName>Clark County Credit Union</fullName>
+                <default>false</default>
+                <label>Clark County Credit Union</label>
+            </value>
+            <value>
+                <fullName>Clearpath Federal Credit Union</fullName>
+                <default>false</default>
+                <label>Clearpath Federal Credit Union</label>
+            </value>
+            <value>
+                <fullName>Consumer Services of Florida</fullName>
+                <default>false</default>
+                <label>Consumer Services of Florida</label>
+            </value>
+            <value>
+                <fullName>Consumers Choice</fullName>
+                <default>false</default>
+                <label>Consumers Choice</label>
+            </value>
+            <value>
+                <fullName>Consumers Choice (Reserve)</fullName>
+                <default>false</default>
+                <label>Consumers Choice (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Consumers Choice HW</fullName>
+                <default>false</default>
+                <label>Consumers Choice HW</label>
+            </value>
+            <value>
+                <fullName>Consumers Choice HW (Reserve)</fullName>
+                <default>false</default>
+                <label>Consumers Choice HW (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Credit Human</fullName>
+                <default>false</default>
+                <label>Credit Human</label>
+            </value>
+            <value>
+                <fullName>Credit Union of Southern California</fullName>
+                <default>false</default>
+                <label>Credit Union of Southern California</label>
+            </value>
+            <value>
+                <fullName>Cyprus Federal Credit Union</fullName>
+                <default>false</default>
+                <label>Cyprus Federal Credit Union</label>
+            </value>
+            <value>
+                <fullName>Dealers Assurance Company</fullName>
+                <default>false</default>
+                <label>Dealers Assurance Company</label>
+            </value>
+            <value>
+                <fullName>Eagle Community Credit Union</fullName>
+                <default>false</default>
+                <label>Eagle Community Credit Union</label>
+            </value>
+            <value>
+                <fullName>EECU</fullName>
+                <default>false</default>
+                <label>EECU</label>
+            </value>
+            <value>
+                <fullName>Endurance</fullName>
+                <default>false</default>
+                <label>Endurance</label>
+            </value>
+            <value>
+                <fullName>Endurance (Reserve)</fullName>
+                <default>false</default>
+                <label>Endurance (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Fenix HW</fullName>
+                <default>false</default>
+                <label>Fenix HW</label>
+            </value>
+            <value>
+                <fullName>Fenix HW (Reserve)</fullName>
+                <default>false</default>
+                <label>Fenix HW (Reserve)</label>
+            </value>
+            <value>
+                <fullName>First Basin Credit Union</fullName>
+                <default>false</default>
+                <label>First Basin Credit Union</label>
+            </value>
+            <value>
+                <fullName>Fleet Financial Inc., dba iLending</fullName>
+                <default>false</default>
+                <label>Fleet Financial Inc., dba iLending</label>
+            </value>
+            <value>
+                <fullName>Foothill Federal CU</fullName>
+                <default>false</default>
+                <label>Foothill Federal CU</label>
+            </value>
+            <value>
+                <fullName>Fortegra</fullName>
+                <default>false</default>
+                <label>Fortegra</label>
+            </value>
+            <value>
+                <fullName>Gallagher Marketplace</fullName>
+                <default>false</default>
+                <label>Gallagher Marketplace</label>
+            </value>
+            <value>
+                <fullName>Gallagher Marketplace (Reserve)</fullName>
+                <default>false</default>
+                <label>Gallagher Marketplace (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Great American Home Warranty</fullName>
+                <default>false</default>
+                <label>Great American Home Warranty</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited</fullName>
+                <default>false</default>
+                <label>HUB International Limited</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited (Reserve)</fullName>
+                <default>false</default>
+                <label>HUB International Limited (Reserve)</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited - Finpath Wellness</fullName>
+                <default>false</default>
+                <label>HUB International Limited - Finpath Wellness</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited - Finpath Wellness (Reserve)</fullName>
+                <default>false</default>
+                <label>HUB International Limited - Finpath Wellness (Reserve)</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited - BenefitHUB</fullName>
+                <default>false</default>
+                <label>HUB International Limited - BenefitHUB</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited - BenefitHUB (Reserve)</fullName>
+                <default>false</default>
+                <label>HUB International Limited - BenefitHUB (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Hub International Limited - Employee Program</fullName>
+                <default>false</default>
+                <label>Hub International Limited - Employee Program</label>
+            </value>
+            <value>
+                <fullName>Hub International Limited - Employee Program (Reserve)</fullName>
+                <default>false</default>
+                <label>Hub International Limited - Employee Program (Reserve)</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited - QEX Engage</fullName>
+                <default>false</default>
+                <label>HUB International Limited - QEX Engage</label>
+            </value>
+            <value>
+                <fullName>HUB International Limited - QEX Engage (Reserve)</fullName>
+                <default>false</default>
+                <label>HUB International Limited - QEX Engage (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Inline Data Systems, LLC</fullName>
+                <default>false</default>
+                <label>Inline Data Systems, LLC</label>
+            </value>
+            <value>
+                <fullName>Insurance Company of the South</fullName>
+                <default>false</default>
+                <label>Insurance Company of the South</label>
+            </value>
+            <value>
+                <fullName>Jeff Faber</fullName>
+                <default>false</default>
+                <label>Jeff Faber</label>
+            </value>
+            <value>
+                <fullName>Kalsee Credit Union</fullName>
+                <default>false</default>
+                <label>Kalsee Credit Union</label>
+            </value>
+            <value>
+                <fullName>Knightbrook Insurance</fullName>
+                <default>false</default>
+                <label>Knightbrook Insurance</label>
+            </value>
+            <value>
+                <fullName>Leapfrog Insurance</fullName>
+                <default>false</default>
+                <label>Leapfrog Insurance</label>
+            </value>
+            <value>
+                <fullName>Lighthouse Risk and Insurance Solutions</fullName>
+                <default>false</default>
+                <label>Lighthouse Risk and Insurance Solutions</label>
+            </value>
+            <value>
+                <fullName>Lighthouse Risk and Insurance Solutions (Reserve)</fullName>
+                <default>false</default>
+                <label>Lighthouse Risk and Insurance Solutions (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Logix Federal Credit Union</fullName>
+                <default>false</default>
+                <label>Logix Federal Credit Union</label>
+            </value>
+            <value>
+                <fullName>Lyndon Southern Insurance Company</fullName>
+                <default>false</default>
+                <label>Lyndon Southern Insurance Company</label>
+            </value>
+            <value>
+                <fullName>Marathon Administrative</fullName>
+                <default>false</default>
+                <label>Marathon Administrative</label>
+            </value>
+            <value>
+                <fullName>Marathon Administrative (Reserve)</fullName>
+                <default>false</default>
+                <label>Marathon Administrative (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Marathon Administrative Direct (HC)</fullName>
+                <default>false</default>
+                <label>Marathon Administrative Direct (HC)</label>
+            </value>
+            <value>
+                <fullName>Marathon Administrative Direct (HC) (Reserve)</fullName>
+                <default>false</default>
+                <label>Marathon Administrative Direct (HC) (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Marathon Financial Insurance Company</fullName>
+                <default>false</default>
+                <label>Marathon Financial Insurance Company</label>
+            </value>
+            <value>
+                <fullName>Marathon Group</fullName>
+                <default>false</default>
+                <label>Marathon Group</label>
+            </value>
+            <value>
+                <fullName>Marathon Group (HC)</fullName>
+                <default>false</default>
+                <label>Marathon Group (HC)</label>
+            </value>
+            <value>
+                <fullName>Marathon Group (HC) (Reserve)</fullName>
+                <default>false</default>
+                <label>Marathon Group (HC) (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Marathon Roadside</fullName>
+                <default>false</default>
+                <label>Marathon Roadside</label>
+            </value>
+            <value>
+                <fullName>Mepco</fullName>
+                <default>false</default>
+                <label>Mepco</label>
+            </value>
+            <value>
+                <fullName>Mike Stremlau</fullName>
+                <default>false</default>
+                <label>Mike Stremlau</label>
+            </value>
+            <value>
+                <fullName>Mills Insurance Services</fullName>
+                <default>false</default>
+                <label>Mills Insurance Services</label>
+            </value>
+            <value>
+                <fullName>Mills Insurance Services (Reserve)</fullName>
+                <default>false</default>
+                <label>Mills Insurance Services (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Moxy Solutions</fullName>
+                <default>false</default>
+                <label>Moxy Solutions</label>
+            </value>
+            <value>
+                <fullName>My Better Benefits</fullName>
+                <default>false</default>
+                <label>My Better Benefits</label>
+            </value>
+            <value>
+                <fullName>My Better Benefits (Reserve)</fullName>
+                <default>false</default>
+                <label>My Better Benefits (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Northcoast Warranty Services</fullName>
+                <default>false</default>
+                <label>Northcoast Warranty Services</label>
+            </value>
+            <value>
+                <fullName>Northeast Credit Union</fullName>
+                <default>false</default>
+                <label>Northeast Credit Union</label>
+            </value>
+            <value>
+                <fullName>Paylink Payment Plans</fullName>
+                <default>false</default>
+                <label>Paylink Payment Plans</label>
+            </value>
+            <value>
+                <fullName>Preferred Credit Union</fullName>
+                <default>false</default>
+                <label>Preferred Credit Union</label>
+            </value>
+            <value>
+                <fullName>Primer Auto Seguros</fullName>
+                <default>false</default>
+                <label>Primer Auto Seguros</label>
+            </value>
+            <value>
+                <fullName>Primer Auto Seguros (Reserve)</fullName>
+                <default>false</default>
+                <label>Primer Auto Seguros (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Primer Auto Seguros HW</fullName>
+                <default>false</default>
+                <label>Primer Auto Seguros HW</label>
+            </value>
+            <value>
+                <fullName>Primer Auto Seguros HW (Reserve)</fullName>
+                <default>false</default>
+                <label>Primer Auto Seguros HW (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Protection Direct</fullName>
+                <default>false</default>
+                <label>Protection Direct</label>
+            </value>
+            <value>
+                <fullName>Protection Direct (Reserve)</fullName>
+                <default>false</default>
+                <label>Protection Direct (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Protection Direct HW</fullName>
+                <default>false</default>
+                <label>Protection Direct HW</label>
+            </value>
+            <value>
+                <fullName>Protection Direct HW (Reserve)</fullName>
+                <default>false</default>
+                <label>Protection Direct HW (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Response Indemnity Company of California</fullName>
+                <default>false</default>
+                <label>Response Indemnity Company of California</label>
+            </value>
+            <value>
+                <fullName>Rio Grande Credit Union</fullName>
+                <default>false</default>
+                <label>Rio Grande Credit Union</label>
+            </value>
+            <value>
+                <fullName>Security National Insurance Company</fullName>
+                <default>false</default>
+                <label>Security National Insurance Company</label>
+            </value>
+            <value>
+                <fullName>Shipt Perks</fullName>
+                <default>false</default>
+                <label>Shipt Perks</label>
+            </value>
+            <value>
+                <fullName>Shipt Perks (Reserve)</fullName>
+                <default>false</default>
+                <label>Shipt Perks (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Southfield Group</fullName>
+                <default>false</default>
+                <label>Southfield Group</label>
+            </value>
+            <value>
+                <fullName>Southfield Group (Reserve)</fullName>
+                <default>false</default>
+                <label>Southfield Group (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Southwest Business Corporation</fullName>
+                <default>false</default>
+                <label>Southwest Business Corporation</label>
+            </value>
+            <value>
+                <fullName>Southwest Business Corporation (Reserve)</fullName>
+                <default>false</default>
+                <label>Southwest Business Corporation (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Spanish Service Center</fullName>
+                <default>false</default>
+                <label>Spanish Service Center</label>
+            </value>
+            <value>
+                <fullName>Spanish Service Center (Reserve)</fullName>
+                <default>false</default>
+                <label>Spanish Service Center (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Sparta Payment Plans</fullName>
+                <default>false</default>
+                <label>Sparta Payment Plans</label>
+            </value>
+            <value>
+                <fullName>Strunk Insurance Group</fullName>
+                <default>false</default>
+                <label>Strunk Insurance Group</label>
+            </value>
+            <value>
+                <fullName>Strunk Insurance Group (Reserve)</fullName>
+                <default>false</default>
+                <label>Strunk Insurance Group (Reserve)</label>
+            </value>
+            <value>
+                <fullName>SWBC Employees - Direct</fullName>
+                <default>false</default>
+                <label>SWBC Employees - Direct</label>
+            </value>
+            <value>
+                <fullName>SWBC Employees - Direct (Reserve)</fullName>
+                <default>false</default>
+                <label>SWBC Employees - Direct (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Sympel</fullName>
+                <default>false</default>
+                <label>Sympel</label>
+            </value>
+            <value>
+                <fullName>Technology Insurance Company</fullName>
+                <default>false</default>
+                <label>Technology Insurance Company</label>
+            </value>
+            <value>
+                <fullName>Texas Bay Credit Union</fullName>
+                <default>false</default>
+                <label>Texas Bay Credit Union</label>
+            </value>
+            <value>
+                <fullName>The National Grange of the Order of Patrons of Husbandry</fullName>
+                <default>false</default>
+                <label>The National Grange of the Order of Patrons of Husbandry</label>
+            </value>
+            <value>
+                <fullName>The National Grange of the Order of Patrons of Husbandry (Reserve)</fullName>
+                <default>false</default>
+                <label>The National Grange of the Order of Patrons of Husbandry (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Tiffany Kasick</fullName>
+                <default>false</default>
+                <label>Tiffany Kasick</label>
+            </value>
+            <value>
+                <fullName>Titleist Elite Roadside</fullName>
+                <default>false</default>
+                <label>Titleist Elite Roadside</label>
+            </value>
+            <value>
+                <fullName>Trust Hall Insurance Services</fullName>
+                <default>false</default>
+                <label>Trust Hall Insurance Services</label>
+            </value>
+            <value>
+                <fullName>Trust Hall Insurance Services (Reserve)</fullName>
+                <default>false</default>
+                <label>Trust Hall Insurance Services (Reserve)</label>
+            </value>
+            <value>
+                <fullName>Twilio</fullName>
+                <default>false</default>
+                <label>Twilio</label>
+            </value>
+            <value>
+                <fullName>Ufirst Credit Union</fullName>
+                <default>false</default>
+                <label>Ufirst Credit Union</label>
+            </value>
+            <value>
+                <fullName>Utah First Federal Credit Union</fullName>
+                <default>false</default>
+                <label>Utah First Federal Credit Union</label>
+            </value>
+            <value>
+                <fullName>Wasatch Peaks Credit Union</fullName>
+                <default>false</default>
+                <label>Wasatch Peaks Credit Union</label>
+            </value>
+            <value>
+                <fullName>Wesco Insurance Company</fullName>
+                <default>false</default>
+                <label>Wesco Insurance Company</label>
+            </value>
+            <value>
+                <fullName>WGG</fullName>
+                <default>false</default>
+                <label>WGG</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

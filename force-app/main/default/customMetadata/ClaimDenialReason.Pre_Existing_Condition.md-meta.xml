@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Pre-Existing Condition</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 2. Repair or replacement of a covered component/part to correct conditions that may reasonably be
+assumed to have existed at the inception date of the coverage provided by this CONTRACT (Pre-existing conditions).</value>
+    </values>
+</CustomMetadata>

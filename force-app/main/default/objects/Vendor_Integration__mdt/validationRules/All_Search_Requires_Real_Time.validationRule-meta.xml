@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All_Search_Requires_Real_Time</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Include_in_All_Vendor_Search__c,
+    NOT(Supports_Real_Time_Pricing__c)
+)</errorConditionFormula>
+    <errorMessage>A vendor can participate in all-vendor pricing only when it supports real-time pricing.</errorMessage>
+</ValidationRule>

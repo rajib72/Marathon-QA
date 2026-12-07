@@ -1,0 +1,75 @@
+/* Review pop-up: wide enough for the table, no side-scrolling */
+.review-modal .slds-modal__container {
+    width: 96%;
+    max-width: 100rem;
+}
+.review-modal .slds-modal__content {
+    overflow-x: hidden;
+}
+
+/* Fixed column widths; Description takes the rest */
+.review-table {
+    width: 100%;
+}
+.col-check { width: 2.75rem; }
+.col-type { width: 8rem; }
+.col-part { width: 9rem; }
+.col-qty { width: 6rem; }
+.col-money { width: 8.5rem; }
+.col-cov { width: 20rem; }
+
+.review-table td,
+.review-table th {
+    vertical-align: top;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    white-space: normal;
+}
+
+/* Job header row */
+.job-row td {
+    background: #f3f3f3;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+}
+.job-label {
+    font-weight: 700;
+    margin-right: 0.5rem;
+}
+.job-number {
+    width: 4.5rem;
+    margin-right: 0.75rem;
+}
+.job-title {
+    font-weight: 700;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.job-subtotal {
+    font-weight: 700;
+    margin-left: 0.75rem;
+}
+
+/* Notes and coverage: small text, at most two lines */
+.line-note,
+.coverage-label {
+    font-size: 0.75rem;
+    color: #5c5c5c;
+    margin-top: 0.25rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+}
+
+tr.excluded td {
+    opacity: 0.45;
+}
+
+.reading-spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    vertical-align: middle;
+}

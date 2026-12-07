@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Currency_values_must_be_positive</fullName>
+    <active>true</active>
+    <errorConditionFormula>Dealer_Cost__c &lt;= 0</errorConditionFormula>
+    <errorMessage>ROP currency values must be positive.</errorMessage>
+</ValidationRule>

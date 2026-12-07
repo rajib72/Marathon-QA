@@ -4,7 +4,7 @@
 * @description Trigger Handler on Contract-InsurancePolicy
 */
 public class ContractTriggerHandler {
-    /*private static final String NOTIFICATION_SOURCE_OBJECT =
+    private static final String NOTIFICATION_SOURCE_OBJECT =
         'InsurancePolicy';
     
     private static final String STATUS_FIELD =
@@ -35,7 +35,7 @@ public class ContractTriggerHandler {
         'FINANCE_PAST_DUE';
     
     private static final String EVENT_FINANCE_CURRENT =
-        'FINANCE_CURRENT';*/
+        'FINANCE_CURRENT';
     
     public static void handleBeforeInsert(List<InsurancePolicy> newContracts) {
         findDuplicateContracts(newContracts);
@@ -73,7 +73,7 @@ public class ContractTriggerHandler {
 * Notification failures must not block the underlying
 * InsurancePolicy update.
 */
-  /*  public static void handleAfterUpdate(List<InsurancePolicy> newContracts,Map<Id, InsurancePolicy> oldContractMap) {
+    public static void handleAfterUpdate(List<InsurancePolicy> newContracts,Map<Id, InsurancePolicy> oldContractMap) {
         if (
             newContracts == null ||
             newContracts.isEmpty() ||
@@ -98,7 +98,7 @@ public class ContractTriggerHandler {
             
             QDX_Log.publish();
         }
-    }*/
+    }
     
     public static void updateStatus(List<InsurancePolicy> newContracts, Map<Id,InsurancePolicy> oldContractMap){
         // this method is used for the upadting status of Contracts
@@ -1712,7 +1712,7 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
 * but are intentionally left Pending for the scheduled noon
 * notification dispatch.
 */
-   /* private static void processContractNotificationEvents(
+    private static void processContractNotificationEvents(
         List<InsurancePolicy> newContracts,
         Map<Id, InsurancePolicy> oldContractMap
     ) {
@@ -1742,6 +1742,20 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
             if (oldContract == null) {
                 continue;
             }
+
+            // Observe non-qualifying transitions too, so a genuine return
+            // to a previously notified value is not suppressed.
+            NotificationEventKeyGenerator.observeFieldValue(
+                newContract.Id, STATUS_FIELD, newContract.Status
+            );
+            NotificationEventKeyGenerator.observeFieldValue(
+                newContract.Id, FINANCED_STATUS_FIELD, newContract.Financed_Status__c
+            );
+            NotificationEventKeyGenerator.observeFieldValue(
+                newContract.Id, RERATE_DATE_FIELD,
+                newContract.ReRate_Date__c == null
+                    ? null : String.valueOf(newContract.ReRate_Date__c)
+            );
             
             if (
                 hasAnyQualifyingContractEvent(
@@ -1826,22 +1840,22 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
                 outboxRequests
             );
         
-        logContractNotificationCreationErrors(result);*/
+        logContractNotificationCreationErrors(result);
         
         /*
 * Contract and Finance notifications are intentionally
 * not dispatched immediately.
 *
 * Successfully created outbox records remain Pending and
-* are picked up by the scheduled noon notification process.
+* are picked up by the scheduled noon notification process.*/
 
-    }*/
+    }
     
     /**
 * Retrieves and validates the five supported contract
 * notification mappings.
 */
- /*   private static Map<
+    private static Map<
         String,
         Notification_Event_Mapping__mdt
         > getSupportedContractNotificationMappings() {
@@ -1981,13 +1995,13 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
             mapping.Target_Value__c,
             expectedTargetValue
         );
-    }*/
+    }
     
     /**
 * Determines whether a contract has at least one qualifying
 * event before customer data is queried.
 */
-  /*  private static Boolean hasAnyQualifyingContractEvent(
+    private static Boolean hasAnyQualifyingContractEvent(
         InsurancePolicy newContract,
         InsurancePolicy oldContract,
         Map<String, Notification_Event_Mapping__mdt>
@@ -2065,12 +2079,12 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
             newValue,
             mapping.Target_Value__c
         );
-    }*/
+    }
     
     /**
 * Queries customer names in one SOQL query.
 */
- /*   private static Map<Id, Account> queryCustomers(
+    private static Map<Id, Account> queryCustomers(
         Set<Id> customerIds
     ) {
         if (
@@ -2085,12 +2099,12 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
             FROM Account
             WHERE Id IN :customerIds
         ]);
-    }*/
+    }
     
     /**
 * Creates CONTRACT_CANCELLED and CONTRACT_EXPIRED events.
 */
-/*    private static void addContractStatusEvents(
+    private static void addContractStatusEvents(
         List<NotificationOutboxService.OutboxRequest>
         outboxRequests,
         InsurancePolicy newContract,
@@ -2151,7 +2165,7 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
                 )
             );
         }
-    }*/
+    }
     
     /**
 * Creates CONTRACT_UPDATED whenever ReRate_Date__c changes,
@@ -2161,7 +2175,7 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
 * date -> different date
 * date -> null
 */
- /*   private static void addContractUpdatedEvent(
+    private static void addContractUpdatedEvent(
         List<NotificationOutboxService.OutboxRequest>
         outboxRequests,
         InsurancePolicy newContract,
@@ -2210,12 +2224,12 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
                 eventTime
             )
         );
-    }*/
+    }
     
     /**
 * Creates FINANCE_PAST_DUE and FINANCE_CURRENT events.
 */
-   /* private static void addFinanceStatusEvents(
+    private static void addFinanceStatusEvents(
       List<NotificationOutboxService.OutboxRequest>
         outboxRequests,
         InsurancePolicy newContract,
@@ -2276,12 +2290,12 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
                 )
             );
         }
-    }*/
+    }
     
     /**
 * Builds one outbox request for one qualifying contract event.
 */
- /*   private static NotificationOutboxService.OutboxRequest
+    private static NotificationOutboxService.OutboxRequest
         buildContractOutboxRequest(
             InsurancePolicy contractRecord,
             Account customer,
@@ -2299,13 +2313,11 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
                 mapping.Event_Code__c;
             
             request.eventKey =
-                NotificationEventKeyGenerator.forRecordEvent(
+                NotificationEventKeyGenerator.forObservedRecordEvent(
                     mapping.Event_Code__c,
                     contractRecord.Id,
                     changedField,
-                    oldValue,
-                    newValue,
-                    eventTime
+                    newValue
                 );
             
             request.sourceObject =
@@ -2368,11 +2380,11 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
             
             return request;
         }
-    */
+    
     /**
 * Creates the event-specific webhook JSON snapshot.
 */
-  /*  private static String buildContractWebhookPayload(
+    private static String buildContractWebhookPayload(
         InsurancePolicy contractRecord,
         Account customer,
         String eventCode,
@@ -2411,14 +2423,14 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
             );
         } else if (
             eventCode == EVENT_CONTRACT_UPDATED
-        ) {*/
+        ) {
             /*
 * Direct Map insertion is intentional.
 *
 * Unlike addAttribute(), this preserves the key even when
 * one side of the ReRate date transition is null.
 */
-  /*          payload.attributes.put(
+            payload.attributes.put(
                 'oldReRateDate',
                 oldValue
             );
@@ -2474,5 +2486,5 @@ contract.Expiration_Date_Calc__c = contract.Next_Cycle_Date_Calc__c;*/
         return String.isBlank(value)
             ? ''
             : value.trim().toUpperCase();
-    }*/
+    }
 }

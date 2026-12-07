@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Modifications</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 7. Any alterations which have been made to YOUR VEHICLE, or YOU are using or have used YOUR
+VEHICLE in a manner which is not recommended by the manufacturer, including the failure of any custom or add-on part.</value>
+    </values>
+</CustomMetadata>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Primary_Requires_Initial_Pricing</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Is_Primary_Pricing_Endpoint__c,
+    NOT(
+        ISPICKVAL(
+            Invocation_Policy__c,
+            &quot;INITIAL_PRICING&quot;
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>A Primary Pricing Endpoint must have Invocation Policy set to Initial Pricing.</errorMessage>
+</ValidationRule>

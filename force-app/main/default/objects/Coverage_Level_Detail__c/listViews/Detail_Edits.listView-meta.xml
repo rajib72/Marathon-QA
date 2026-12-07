@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Detail_Edits</fullName>
+    <columns>Coverage_Level__c</columns>
+    <columns>NAME</columns>
+    <columns>Is_Covered__c</columns>
+    <columns>Loss_Component__c</columns>
+    <columns>Loss_Category_lu__c</columns>
+    <columns>Max_Component_Coverage_Amt__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Coverage_Level__c</field>
+        <operation>contains</operation>
+    </filters>
+    <filters>
+        <field>Loss_Category__c</field>
+        <operation>contains</operation>
+    </filters>
+    <filters>
+        <field>Loss_Component__c</field>
+        <operation>contains</operation>
+    </filters>
+    <label>Detail Edits</label>
+</ListView>

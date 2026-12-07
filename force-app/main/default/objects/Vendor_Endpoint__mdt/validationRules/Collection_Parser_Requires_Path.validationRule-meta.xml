@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Collection_Parser_Requires_Path</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Active__c,
+    OR(
+        ISPICKVAL(
+            Response_Parser_Strategy__c,
+            &quot;QUOTE_COLLECTION&quot;
+        ),
+        ISPICKVAL(
+            Response_Parser_Strategy__c,
+            &quot;NESTED_QUOTE_COLLECTION&quot;
+        )
+    ),
+    ISBLANK(Primary_Collection_Path__c)
+)</errorConditionFormula>
+    <errorMessage>Enter a Primary Collection Path when using a quote collection response parser.</errorMessage>
+</ValidationRule>

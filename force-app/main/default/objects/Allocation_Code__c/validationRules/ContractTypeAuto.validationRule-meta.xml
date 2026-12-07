@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ContractTypeAuto</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+ISPICKVAL(Contract_Type__c , &apos;Auto&apos;),
+OR(
+ISBLANK(Client__c),
+ISBLANK(Product__c),
+ISBLANK(TEXT(Coverage_Level__c)) 
+)
+)</errorConditionFormula>
+    <errorMessage>Client, Product and Coverage Level are required for “Auto Warranty” Allocation Codes.</errorMessage>
+</ValidationRule>

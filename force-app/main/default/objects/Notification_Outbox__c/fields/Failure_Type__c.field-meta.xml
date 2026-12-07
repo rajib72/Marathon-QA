@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Failure_Type__c</fullName>
+    <label>Failure Type</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Customer Mapping</fullName>
+                <default>false</default>
+                <label>Customer Mapping</label>
+            </value>
+            <value>
+                <fullName>Configuration</fullName>
+                <default>false</default>
+                <label>Configuration</label>
+            </value>
+            <value>
+                <fullName>Authentication</fullName>
+                <default>false</default>
+                <label>Authentication</label>
+            </value>
+            <value>
+                <fullName>Validation</fullName>
+                <default>false</default>
+                <label>Validation</label>
+            </value>
+            <value>
+                <fullName>Timeout</fullName>
+                <default>false</default>
+                <label>Timeout</label>
+            </value>
+            <value>
+                <fullName>Rate Limit</fullName>
+                <default>false</default>
+                <label>Rate Limit</label>
+            </value>
+            <value>
+                <fullName>Server Error</fullName>
+                <default>false</default>
+                <label>Server Error</label>
+            </value>
+            <value>
+                <fullName>Unexpected Error</fullName>
+                <default>false</default>
+                <label>Unexpected Error</label>
+            </value>
+            <value>
+                <fullName>Maximum Retries Exceeded</fullName>
+                <default>false</default>
+                <label>Maximum Retries Exceeded</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

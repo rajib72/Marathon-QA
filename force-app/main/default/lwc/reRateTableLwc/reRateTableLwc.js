@@ -13,7 +13,6 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
 
     @track selectedCoverageId = '';
     @track selectedCoverageName = '';
-    // @track saleMileage = 0; // Commented out default 0 so Sale Odometer starts blank
     @track saleMileage = null;
     @track selectedMonths = '';
     @track selectedMiles = '';
@@ -24,6 +23,9 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
 
     contractContext = {};
     eligibleMatrixRows = [];
+    originalCoverageId = '';
+    originalDealerProgramId = '';
+    activeDealerProgramId = '';
     mileageDebounceTimeout;
 
     get isAutoProduct() {
@@ -48,6 +50,10 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
             this.coverageOptions = data.coverageOptions || [];
             this.activeOptionSet = data.optionSet || '';
 
+            this.originalCoverageId = data.currentCoverageId || '';
+            this.originalDealerProgramId = data.currentDealerProgramId || '';
+            this.activeDealerProgramId = this.originalDealerProgramId;
+
             const initialOpts = data.initialAvailableOptions || [];
             this.optionItems = initialOpts.map(opt => ({
                 label: opt.label,
@@ -55,14 +61,21 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
                 checked: false
             }));
 
-            /* --- AUTO-POPULATION FROM EXISTING CONTRACT ON LOAD (COMMENTED OUT) ---
-            this.saleMileage = data.saleMileage || 0;
+            // Prepopulate Contract fields on load (Coverage Level, Sale Odometer, Options)
+            this.saleMileage = data.saleMileage !== null && data.saleMileage !== undefined ? data.saleMileage : 0;
             this.selectedCoverageId = data.currentCoverageId || '';
             this.selectedCoverageName = data.currentCoverageName || '';
+
             if (data.currentOptions) {
-                const savedOpts = data.currentOptions.split(';').map(s => s.trim()).filter(Boolean);
-                const validValues = this.optionItems.map(o => o.value);
-                this.selectedOptions = savedOpts.filter(val => validValues.includes(val));
+                const savedOptsLower = data.currentOptions
+                    .split(';')
+                    .map(s => s.trim().toLowerCase())
+                    .filter(Boolean);
+
+                this.selectedOptions = this.optionItems
+                    .filter(item => savedOptsLower.includes(item.value.trim().toLowerCase()))
+                    .map(item => item.value);
+
                 this.optionItems = this.optionItems.map(item => ({
                     ...item,
                     checked: this.selectedOptions.includes(item.value)
@@ -71,10 +84,9 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
 
             if (this.selectedCoverageId) {
                 await this.loadMatrixRows(true);
+            } else {
+                this.syncToOmniScript();
             }
-            ------------------------------------------------------------------------- */
-
-            this.syncToOmniScript();
         } catch (error) {
             console.error('Error loading initial contract data:', error);
         }
@@ -114,6 +126,16 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
             });
 
             this.activeOptionSet = optResult.activeOptionSet || '';
+
+            // Update Dealer Program Id ONLY when Coverage Level actually changed from the Contract's original Coverage Level
+            if (this.selectedCoverageId === this.originalCoverageId) {
+                this.activeDealerProgramId = this.originalDealerProgramId;
+            } else if (optResult.dealerProgramId) {
+                this.activeDealerProgramId = optResult.dealerProgramId;
+            } else {
+                this.activeDealerProgramId = this.originalDealerProgramId;
+            }
+
             const fetchedOptions = optResult.availableOptions || [];
             const validValues = fetchedOptions.map(o => o.value);
 
@@ -137,15 +159,10 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
         uniqueMonths.sort((a, b) => Number(a) - Number(b));
         this.monthOptions = uniqueMonths.map(m => ({ label: m, value: m }));
 
-        /* --- AUTO-POPULATION OF TERM MONTHS (COMMENTED OUT) ---
         if (isInitialLoad && this.contractContext.currentTermMonths && uniqueMonths.includes(this.contractContext.currentTermMonths)) {
             this.selectedMonths = this.contractContext.currentTermMonths;
         } else if (!uniqueMonths.includes(this.selectedMonths)) {
             this.selectedMonths = uniqueMonths.length === 1 ? uniqueMonths[0] : '';
-        }
-        --------------------------------------------------------- */
-        if (!uniqueMonths.includes(this.selectedMonths)) {
-            this.selectedMonths = '';
         }
 
         if (this.isAutoProduct) {
@@ -166,15 +183,10 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
         uniqueMiles.sort((a, b) => Number(a) - Number(b));
         this.mileOptions = uniqueMiles.map(m => ({ label: m, value: m }));
 
-        /* --- AUTO-POPULATION OF TERM MILES (COMMENTED OUT) ---
         if (isInitialLoad && this.contractContext.currentTermMiles && uniqueMiles.includes(this.contractContext.currentTermMiles)) {
             this.selectedMiles = this.contractContext.currentTermMiles;
         } else if (!uniqueMiles.includes(this.selectedMiles)) {
             this.selectedMiles = uniqueMiles.length === 1 ? uniqueMiles[0] : '';
-        }
-        -------------------------------------------------------- */
-        if (!uniqueMiles.includes(this.selectedMiles)) {
-            this.selectedMiles = '';
         }
 
         this.buildDeductibleOptions(isInitialLoad);
@@ -195,15 +207,10 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
         uniqueDeductibles.sort((a, b) => Number(a) - Number(b));
         this.deductibleOptions = uniqueDeductibles.map(d => ({ label: '$' + d, value: d }));
 
-        /* --- AUTO-POPULATION OF DEDUCTIBLE (COMMENTED OUT) ---
         if (isInitialLoad && this.contractContext.currentDeductible && uniqueDeductibles.includes(this.contractContext.currentDeductible)) {
             this.selectedDeductible = this.contractContext.currentDeductible;
         } else if (!uniqueDeductibles.includes(this.selectedDeductible)) {
             this.selectedDeductible = uniqueDeductibles.length === 1 ? uniqueDeductibles[0] : '';
-        }
-        -------------------------------------------------------- */
-        if (!uniqueDeductibles.includes(this.selectedDeductible)) {
-            this.selectedDeductible = '';
         }
     }
 
@@ -290,6 +297,7 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
             Deductible__c: this.selectedDeductible !== '' ? Number(this.selectedDeductible) : null,
             Option_1_NonSecureOne: option1Formatted,
             Options_Sets_NonSecureOne: this.activeOptionSet || null,
+            Dealer_Program_Id_NonSecureOne: this.activeDealerProgramId || null,
             IsCommercial: this.selectedOptions.includes('Commercial Use')
         };
 

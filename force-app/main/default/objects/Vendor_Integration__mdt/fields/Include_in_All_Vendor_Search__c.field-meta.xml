@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Include_in_All_Vendor_Search__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Determines whether the vendor participates when Salesforce requests prices from all eligible vendors.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>The vendor must also be Active and support real-time pricing.</inlineHelpText>
+    <label>Include in All Vendor Search</label>
+    <type>Checkbox</type>
+</CustomField>

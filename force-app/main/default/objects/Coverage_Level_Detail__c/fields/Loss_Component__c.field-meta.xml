@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loss_Component__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <description>Lookup to Loss Component Object</description>
+    <label>Loss Component</label>
+    <referenceTo>Loss_Component__c</referenceTo>
+    <relationshipLabel>Coverage Level Details</relationshipLabel>
+    <relationshipName>Coverage_Level_Details</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

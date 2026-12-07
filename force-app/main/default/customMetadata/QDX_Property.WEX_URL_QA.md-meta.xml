@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>WEX_URL</label>
+    <protected>false</protected>
+    <values>
+        <field>DateTimeValue__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>LongTextValue__c</field>
+        <value xsi:type="xsd:string">MarathonGroup:webservice:Ma*Cd!b9t</value>
+    </values>
+    <values>
+        <field>NumberValue__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>ProfileId__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>QDX_SF_Instance__c</field>
+        <value xsi:type="xsd:string">QA</value>
+    </values>
+    <values>
+        <field>TextValue__c</field>
+        <value xsi:type="xsd:string">https://services.encompass-suite.com/services/PurchaseLogService.asmx</value>
+    </values>
+    <values>
+        <field>Text_1__c</field>
+        <value xsi:type="xsd:string">50000</value>
+    </values>
+    <values>
+        <field>Text_2__c</field>
+        <value xsi:type="xsd:string">Static</value>
+    </values>
+    <values>
+        <field>Text_3__c</field>
+        <value xsi:type="xsd:string">0010</value>
+    </values>
+    <values>
+        <field>Text_4__c</field>
+        <value xsi:type="xsd:string">0004715</value>
+    </values>
+    <values>
+        <field>UserName__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>isActive__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>isDefault__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+</CustomMetadata>

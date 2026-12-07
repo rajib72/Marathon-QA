@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Reliant Home Warranty</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Allocation_Enabled__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Allow_12_Month_Quotes__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Allow_M2M__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Auto_Allocation_Enabled__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Auto_Coverage_Matrix__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Auto_Dealer_Lookup_Matrix__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Auto_Enabled__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Auto_State_Set_Guide_Matrix__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Client_Name__c</field>
+        <value xsi:type="xsd:string">Reliant Home Warranty</value>
+    </values>
+    <values>
+        <field>Coverage_Matrix__c</field>
+        <value xsi:type="xsd:string">Product_Coverage_Level_Details</value>
+    </values>
+    <values>
+        <field>Dealer_Lookup_Matrix__c</field>
+        <value xsi:type="xsd:string">Dealer_Code_Lookup</value>
+    </values>
+    <values>
+        <field>Default_Contract_Term__c</field>
+        <value xsi:type="xsd:double">36.0</value>
+    </values>
+    <values>
+        <field>Default_Coverage__c</field>
+        <value xsi:type="xsd:string">Superior FTP</value>
+    </values>
+    <values>
+        <field>Default_Validation_Days__c</field>
+        <value xsi:type="xsd:double">30.0</value>
+    </values>
+    <values>
+        <field>Error_Message_Prefix__c</field>
+        <value xsi:type="xsd:string">Quote Request Failed</value>
+    </values>
+    <values>
+        <field>Option_Matrix__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Rate_Matrix__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>State_Coverage_Mapping__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>State_Matrix__c</field>
+        <value xsi:type="xsd:string">Amtrust_Superior_HW</value>
+    </values>
+</CustomMetadata>

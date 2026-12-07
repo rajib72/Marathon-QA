@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All</fullName>
+    <columns>Squish_VIN__c</columns>
+    <columns>Class__c</columns>
+    <columns>Make__c</columns>
+    <columns>Model__c</columns>
+    <columns>Year__c</columns>
+    <columns>Class_Guide_Name__c</columns>
+    <columns>NAME</columns>
+    <columns>Rule__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>All</label>
+</ListView>

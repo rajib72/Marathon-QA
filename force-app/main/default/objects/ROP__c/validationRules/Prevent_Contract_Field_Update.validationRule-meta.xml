@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Prevent_Contract_Field_Update</fullName>
+    <active>true</active>
+    <errorConditionFormula>if($Profile.Name != &apos;System Administrator&apos; &amp;&amp; ISCHANGED(Contract__c) &amp;&amp;  NOT(ISNEW())  , true, false)</errorConditionFormula>
+    <errorDisplayField>Contract__c</errorDisplayField>
+    <errorMessage>You are restricted from changing contract field.</errorMessage>
+</ValidationRule>

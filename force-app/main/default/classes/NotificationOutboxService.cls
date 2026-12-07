@@ -47,6 +47,10 @@ public without sharing class NotificationOutboxService {
         public Integer failedCount = 0;
         
         public List<Id> insertedRecordIds = new List<Id>();
+
+        // Existing same-key rows which have never been attempted. Producers
+        // may reuse these IDs; Failed, Processing and Delivered are excluded.
+        public List<Id> existingPendingRecordIds = new List<Id>();
         public List<String> errors = new List<String>();
         
         public Boolean hasErrors() {
@@ -141,18 +145,26 @@ public without sharing class NotificationOutboxService {
         Set<String> existingKeys = new Set<String>();
         
         for (
-            Customer_Notification_Outbox__c existingRecord :
+            Notification_Outbox__c existingRecord :
             [
-                SELECT Event_Key__c
-                FROM Customer_Notification_Outbox__c
+                SELECT Id, Event_Key__c, Status__c,
+                       Attempt_Count__c, Delivered_At__c
+                FROM Notification_Outbox__c
                 WHERE Event_Key__c IN :candidateKeys
             ]
         ) {
             existingKeys.add(existingRecord.Event_Key__c);
+
+            if (existingRecord.Status__c == STATUS_PENDING &&
+                existingRecord.Delivered_At__c == null &&
+                (existingRecord.Attempt_Count__c == null ||
+                 existingRecord.Attempt_Count__c == 0)) {
+                result.existingPendingRecordIds.add(existingRecord.Id);
+            }
         }
         
-        List<Customer_Notification_Outbox__c> recordsToInsert =
-            new List<Customer_Notification_Outbox__c>();
+        List<Notification_Outbox__c> recordsToInsert =
+            new List<Notification_Outbox__c>();
         
         for (OutboxRequest request : validRequests) {
             if (existingKeys.contains(request.eventKey)) {
@@ -165,7 +177,7 @@ public without sharing class NotificationOutboxService {
                     request.eventCode
                 );
             
-            Customer_Notification_Outbox__c outboxRecord =
+            Notification_Outbox__c outboxRecord =
                 buildOutboxRecord(
                     request,
                     mapping
@@ -192,7 +204,7 @@ public without sharing class NotificationOutboxService {
             Database.SaveResult saveResult =
                 saveResults[index];
             
-            Customer_Notification_Outbox__c attemptedRecord =
+            Notification_Outbox__c attemptedRecord =
                 recordsToInsert[index];
             
             if (saveResult.isSuccess()) {
@@ -230,14 +242,14 @@ public without sharing class NotificationOutboxService {
         return result;
     }
     
-    private static Customer_Notification_Outbox__c
+    private static Notification_Outbox__c
         buildOutboxRecord(
             OutboxRequest request,
             Notification_Event_Mapping__mdt mapping
         ) {
             
-            Customer_Notification_Outbox__c outboxRecord =
-                new Customer_Notification_Outbox__c();
+            Notification_Outbox__c outboxRecord =
+                new Notification_Outbox__c();
             
             outboxRecord.Event_Id__c =
                 NotificationEventKeyGenerator.generateEventId();

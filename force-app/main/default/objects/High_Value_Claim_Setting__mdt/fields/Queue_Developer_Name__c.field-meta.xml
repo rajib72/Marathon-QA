@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Queue_Developer_Name__c</fullName>
-    <defaultValue>'Claims_Management'</defaultValue>
+    <defaultValue>&apos;Claims_Management&apos;</defaultValue>
     <description>DeveloperName of the Queue or Group to which approval requests are routed.</description>
     <externalId>false</externalId>
     <fieldManageability>DeveloperControlled</fieldManageability>

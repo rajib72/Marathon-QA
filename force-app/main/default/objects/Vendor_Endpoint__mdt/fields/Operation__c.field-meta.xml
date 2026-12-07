@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Operation__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Operation</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>TOKEN</fullName>
+                <default>true</default>
+                <label>Token</label>
+            </value>
+            <value>
+                <fullName>TOKEN_REFRESH</fullName>
+                <default>false</default>
+                <label>Token Refresh</label>
+            </value>
+            <value>
+                <fullName>QUOTE_CREATE</fullName>
+                <default>false</default>
+                <label>Quote Create</label>
+            </value>
+            <value>
+                <fullName>QUOTE_CREATE_SIMPLE</fullName>
+                <default>false</default>
+                <label>Quote Create Simple</label>
+            </value>
+            <value>
+                <fullName>QUOTE_RETRIEVE</fullName>
+                <default>false</default>
+                <label>Quote Retrieve</label>
+            </value>
+            <value>
+                <fullName>OEM_QUOTE</fullName>
+                <default>false</default>
+                <label>OEM Quote</label>
+            </value>
+            <value>
+                <fullName>UNIVERSAL_QUOTE</fullName>
+                <default>false</default>
+                <label>UNIVERSAL QUOTE</label>
+            </value>
+            <value>
+                <fullName>POWERTRAIN_QUOTE</fullName>
+                <default>false</default>
+                <label>POWERTRAIN QUOTE</label>
+            </value>
+            <value>
+                <fullName>DETAILED_PRICE_CHECK</fullName>
+                <default>false</default>
+                <label>DETAILED PRICE CHECK</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

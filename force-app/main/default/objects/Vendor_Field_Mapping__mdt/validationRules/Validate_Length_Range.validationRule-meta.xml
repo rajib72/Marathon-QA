@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Length_Range</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    AND(
+        NOT(ISBLANK(Minimum_Length__c)),
+        Minimum_Length__c &lt; 0
+    ),
+    AND(
+        NOT(ISBLANK(Maximum_Length__c)),
+        Maximum_Length__c &lt; 0
+    ),
+    AND(
+        NOT(ISBLANK(Minimum_Length__c)),
+        NOT(ISBLANK(Maximum_Length__c)),
+        Minimum_Length__c &gt; Maximum_Length__c
+    )
+)</errorConditionFormula>
+    <errorMessage>Length values cannot be negative, and Minimum Length cannot exceed Maximum Length.</errorMessage>
+</ValidationRule>

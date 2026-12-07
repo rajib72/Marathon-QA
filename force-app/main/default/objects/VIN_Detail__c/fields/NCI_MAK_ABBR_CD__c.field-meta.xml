@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>NCI_MAK_ABBR_CD__c</fullName>
+    <description>The brand name code of the vehicle (not necessarily the manufacturer)</description>
+    <externalId>false</externalId>
+    <label>Make Code</label>
+    <length>20</length>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

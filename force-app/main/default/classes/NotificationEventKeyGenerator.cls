@@ -2,6 +2,20 @@ public class NotificationEventKeyGenerator {
     
     private static final String NULL_VALUE = '__NULL__';
     private static final String CLAIM_APPROVED_EVENT_CODE = 'CLAIM_APPROVED';
+
+    // Transaction-local observations, separated by record and monitored field.
+    // These are identity tokens, not a static 'already processed' flag.
+    private static Map<String, FieldOccurrence> fieldOccurrences =
+        new Map<String, FieldOccurrence>();
+
+    private class FieldOccurrence {
+        private String currentValue;
+        private String token;
+
+        private FieldOccurrence(String currentValue) {
+            this.currentValue = currentValue;
+        }
+    }
     
     private NotificationEventKeyGenerator() {
     }
@@ -131,6 +145,69 @@ public class NotificationEventKeyGenerator {
         return generateHash(canonicalValue);
     }
     
+    /**
+     * Observe every saved value of a monitored field, including values
+     * which do not qualify for a notification. This re-arms the field
+     * when it leaves a qualifying value and later returns to it.
+     * No DML, SOQL or dispatch is performed here.
+     */
+    public static void observeFieldValue(
+        Id sourceRecordId,
+        String changedField,
+        String newValue
+    ) {
+        String fieldKey = buildFieldKey(sourceRecordId, changedField);
+        FieldOccurrence occurrence = fieldOccurrences.get(fieldKey);
+
+        // Apex String equality is consistent with the existing status
+        // comparisons. Null is retained as an actual observed value.
+        if (occurrence == null || occurrence.currentValue != newValue) {
+            fieldOccurrences.put(fieldKey, new FieldOccurrence(newValue));
+        }
+    }
+
+    /**
+     * Reuses the same event key for repeated observations of one field
+     * occurrence within the transaction, even if event timestamps differ.
+     * A genuinely observed different field value creates a new occurrence.
+     * Call only after the existing old/new qualification check succeeds.
+     *
+     * Database uniqueness remains authoritative. A rolled-back insert can
+     * be attempted again with the same key; this method never skips DML.
+     */
+    public static String forObservedRecordEvent(
+        String eventCode,
+        Id sourceRecordId,
+        String changedField,
+        String newValue
+    ) {
+        validateRequiredValue(eventCode, 'eventCode');
+        observeFieldValue(sourceRecordId, changedField, newValue);
+
+        String fieldKey = buildFieldKey(sourceRecordId, changedField);
+        FieldOccurrence occurrence = fieldOccurrences.get(fieldKey);
+        if (occurrence.token == null) {
+            occurrence.token = generateEventId();
+        }
+
+        return generateHash(JSON.serialize(new List<String>{
+            'FIELD_OCCURRENCE_V1',
+            normalize(eventCode),
+            String.valueOf(sourceRecordId),
+            normalize(changedField),
+            occurrence.token
+        }));
+    }
+
+    private static String buildFieldKey(Id sourceRecordId, String changedField) {
+        validateRequiredValue(
+            sourceRecordId == null ? null : String.valueOf(sourceRecordId),
+            'sourceRecordId'
+        );
+        validateRequiredValue(changedField, 'changedField');
+        return String.valueOf(sourceRecordId) + '|' + normalize(changedField);
+    }
+
     private static String generateHash(String canonicalValue) {
         return EncodingUtil.convertToHex(
             Crypto.generateDigest(

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Teal Catalog Used OEM</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Case_Sensitive__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Context_Code__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Default_Mapping__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:type="xsd:string">Maps the normalized Used OEM catalog value to the Teal quote request catalog value.</value>
+    </values>
+    <values>
+        <field>Direction__c</field>
+        <value xsi:type="xsd:string">OUTBOUND</value>
+    </values>
+    <values>
+        <field>Internal_Value__c</field>
+        <value xsi:type="xsd:string">USED_OEM</value>
+    </values>
+    <values>
+        <field>Mapping_Group__c</field>
+        <value xsi:type="xsd:string">PART_CATALOG</value>
+    </values>
+    <values>
+        <field>Priority__c</field>
+        <value xsi:type="xsd:double">100.0</value>
+    </values>
+    <values>
+        <field>Vendor_Endpoint__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Vendor_Value__c</field>
+        <value xsi:type="xsd:string">Used OEM</value>
+    </values>
+    <values>
+        <field>Vendor__c</field>
+        <value xsi:type="xsd:string">TEAL</value>
+    </values>
+</CustomMetadata>

@@ -560,4 +560,108 @@ public class ReRateUtilityTest {
             return res;
         }
     }
+    //Recalculate Retail cost
+    
+    
+    @isTest
+    public static void testRecalculateRetailCost() {
+    
+        Map<String, Object> input = new Map<String, Object>();
+        Map<String, Object> outMap = new Map<String, Object>();
+        Map<String, Object> options = new Map<String, Object>();
+        Map<String, Object> contractMap = new Map<String, Object>();
+        Map<String, Object> reRatedAmount = new Map<String, Object>();
+    
+        // Contract values
+        contractMap.put('PremiumAmount', Decimal.valueOf('3062.20'));
+        contractMap.put('Reserve__c', Decimal.valueOf('25.00'));
+        contractMap.put('Options_Cost__c', Decimal.valueOf('10.00'));
+        contractMap.put('Surcharge_Cost__c', Decimal.valueOf('15.00'));
+        contractMap.put('Projected_Allocation_Cost__c', Decimal.valueOf('50.00'));
+    
+        options.put('contract', contractMap);
+        input.put('ReRatedAmount', reRatedAmount);
+    
+        Test.startTest();
+    
+        // Test 1: Checkbox TRUE
+        reRatedAmount.put('IncludeRetailCostInRecalculation', true);
+    
+        ReRateUtility.recalculateRetailCost(input, outMap, options);
+    
+        Map<String, Object> resultContract =
+            (Map<String, Object>) outMap.get('Contract');
+    
+        System.assertEquals(
+            Decimal.valueOf('3162.20'),
+            (Decimal) resultContract.get('PremiumAmount'),
+            'Retail Cost calculation should be correct.'
+        );
+    
+        // Test 2: Checkbox FALSE
+        contractMap.put('PremiumAmount', Decimal.valueOf('3062.20'));
+        reRatedAmount.put('IncludeRetailCostInRecalculation', false);
+        outMap.clear();
+    
+        ReRateUtility.recalculateRetailCost(input, outMap, options);
+    
+        resultContract = (Map<String, Object>) outMap.get('Contract');
+    
+        System.assertEquals(
+            Decimal.valueOf('3062.20'),
+            (Decimal) resultContract.get('PremiumAmount'),
+            'Retail Cost should remain unchanged when checkbox is false.'
+        );
+    
+        // Test 3: All cost components and previous Retail Cost are null
+        reRatedAmount.put('IncludeRetailCostInRecalculation', true);
+    
+        contractMap.put('PremiumAmount', null);
+        contractMap.put('Reserve__c', null);
+        contractMap.put('Options_Cost__c', null);
+        contractMap.put('Surcharge_Cost__c', null);
+        contractMap.put('Projected_Allocation_Cost__c', null);
+        outMap.clear();
+    
+        ReRateUtility.recalculateRetailCost(input, outMap, options);
+    
+        resultContract = (Map<String, Object>) outMap.get('Contract');
+    
+        System.assertEquals(
+            Decimal.valueOf('0'),
+            (Decimal) resultContract.get('PremiumAmount'),
+            'Null values should be treated as zero.'
+        );
+    
+        // Test 4: Contract map is null
+        options.put('contract', null);
+        outMap.clear();
+    
+        ReRateUtility.recalculateRetailCost(input, outMap, options);
+    /*
+        System.assertEquals(
+            null,
+            outMap.get('Contract'),
+            'Null Contract should not cause an exception.'
+*/
+        Map<String, Object> emptyContract =
+                (Map<String, Object>) outMap.get('Contract');
+            
+            System.assertNotEquals(
+                null,
+                emptyContract,
+                'Contract output should not be null.'
+            );
+            
+            System.assertEquals(
+                0,
+                emptyContract.size(),
+                'Contract output should be an empty map when input Contract is null.'
+            );
+        
+    
+        Test.stopTest();
+    }
+    
+    //--
 }

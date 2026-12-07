@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Invocation_Policy__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Invocation Policy</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>DISABLED</fullName>
+                <default>true</default>
+                <label>Disabled</label>
+            </value>
+            <value>
+                <fullName>PREREQUISITE</fullName>
+                <default>false</default>
+                <label>Prerequisite</label>
+            </value>
+            <value>
+                <fullName>INITIAL_PRICING</fullName>
+                <default>false</default>
+                <label>Initial Pricing</label>
+            </value>
+            <value>
+                <fullName>FOLLOW_UP</fullName>
+                <default>false</default>
+                <label>Follow-Up Request</label>
+            </value>
+            <value>
+                <fullName>ON_DEMAND</fullName>
+                <default>false</default>
+                <label>On Demand</label>
+            </value>
+            <value>
+                <fullName>POST_SELECTION_ONLY</fullName>
+                <default>false</default>
+                <label>Post Selection Only</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

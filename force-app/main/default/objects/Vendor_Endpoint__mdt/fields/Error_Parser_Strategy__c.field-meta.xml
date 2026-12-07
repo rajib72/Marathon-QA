@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Error_Parser_Strategy__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Error Parser Strategy</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PENDING_CONFIGURATION</fullName>
+                <default>true</default>
+                <label>Pending Configuration</label>
+            </value>
+            <value>
+                <fullName>INHERIT_VENDOR_DEFAULT</fullName>
+                <default>false</default>
+                <label>Inherit Vendor Default</label>
+            </value>
+            <value>
+                <fullName>STANDARD_HTTP</fullName>
+                <default>false</default>
+                <label>Standard HTTP Error</label>
+            </value>
+            <value>
+                <fullName>JSON_ERROR</fullName>
+                <default>false</default>
+                <label>JSON Error</label>
+            </value>
+            <value>
+                <fullName>BUSINESS_ERROR</fullName>
+                <default>false</default>
+                <label>Business Error</label>
+            </value>
+            <value>
+                <fullName>SUCCESS_BODY_ERROR</fullName>
+                <default>false</default>
+                <label>Success Body Error</label>
+            </value>
+            <value>
+                <fullName>HTTP_JSON_ENVELOPE</fullName>
+                <default>false</default>
+                <label>HTTP JSON Envelope</label>
+            </value>
+            <value>
+                <fullName>CUSTOM_STRATEGY</fullName>
+                <default>false</default>
+                <label>Approved Custom Strategy</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

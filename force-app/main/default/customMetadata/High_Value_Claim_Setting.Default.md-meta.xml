@@ -3,11 +3,15 @@
     <label>Default</label>
     <protected>false</protected>
     <values>
-        <field>Threshold_Amount__c</field>
-        <value xsi:type="xsd:double">15000.0</value>
+        <field>Go_Live_Date__c</field>
+        <value xsi:nil="true"/>
     </values>
     <values>
         <field>Queue_Developer_Name__c</field>
         <value xsi:type="xsd:string">Claims_Management</value>
+    </values>
+    <values>
+        <field>Threshold_Amount__c</field>
+        <value xsi:type="xsd:double">15000.0</value>
     </values>
 </CustomMetadata>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>isSOQL__c</fullName>
+    <description>Used to simplify validation and visibility rules. If true, UI displays fields required for query parameters.</description>
+    <formula>CONTAINS(&apos;Contract Detail Listing - NonCommVehicle, Contract Detail Listing - Residential, Claim Detail Listing - NonCommVehicle, Claim Detail Listing - Residential, CancelLog - NonCommVehicle, CancelLog - Residential&apos;, TEXT(Report_Type__c))</formula>
+    <label>Is SOQL Request</label>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

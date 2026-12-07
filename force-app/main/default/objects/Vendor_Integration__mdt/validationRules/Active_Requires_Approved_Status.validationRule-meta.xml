@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Requires_Approved_Status</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Active__c,
+    NOT(
+        ISPICKVAL(
+            Configuration_Status__c,
+            &quot;APPROVED&quot;
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>An active vendor must have Configuration Status set to Approved.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Prevent_Finance_User_To_Modify_Record</fullName>
+    <active>true</active>
+    <description>This validation prevents Edit to the ROP records by the Finance Operation profile users.  The users have to be granted Edit permission (through PS) so they can import using the Data Import Wizard, but they should not edit ROP records.</description>
+    <errorConditionFormula>AND(!$Permission.VeeamBackupBypassAutomation, (AND(
+OR(
+$Profile.Name = &apos;Finance Management&apos;,
+$Profile.Name = &apos;Finance Operations&apos;
+),
+NOT(ISNEW()),
+NOT(
+ISCHANGED(Cancel_Fee__c) ||
+ISCHANGED(Claims_Paid__c) ||
+ISCHANGED(ROP_Amount_Calculated__c) ||
+ISCHANGED(Time_Processed__c) ||
+ISCHANGED(ROP_Allocation_Status__c) ||
+ISCHANGED(ROP_Allocation_Batch_Job_ID__c)
+)
+)))</errorConditionFormula>
+    <errorMessage>You cannot edit this record.</errorMessage>
+</ValidationRule>

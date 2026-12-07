@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Prevent_Editing</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    IF(
+        AND(
+            NOT(ISNEW()),
+            NOT(ISCHANGED(Status__c))
+        ),
+        true,
+        AND(
+            ISCHANGED(Status__c),
+            NOT(
+                OR(
+                    AND(
+                        TEXT(PRIORVALUE(Status__c)) = &quot;Requested&quot;,
+                        TEXT(Status__c) = &quot;Cancelled&quot;
+                    ),
+                    AND(
+																								OR(TEXT(Status__c) = &quot;Completed&quot;,TEXT(Status__c) = &quot;Failure&quot;),
+                        CONTAINS($User.Username,&quot;pentaho&quot;)
+                    )
+                )
+            )
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>Please contact System Administrator to Change the record.</errorMessage>
+</ValidationRule>

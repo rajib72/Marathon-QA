@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Both_Direction_No_Default_Fallback</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(Direction__c, &quot;BOTH&quot;),
+    Default_Mapping__c
+)</errorConditionFormula>
+    <errorMessage>A Both Directions mapping cannot also be configured as a Default Mapping.</errorMessage>
+</ValidationRule>

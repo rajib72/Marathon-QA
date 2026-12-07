@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Approved_Requires_Authentication</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    OR(
+        Active__c,
+        ISPICKVAL(
+            Configuration_Status__c,
+            &quot;APPROVED&quot;
+        )
+    ),
+    ISPICKVAL(
+        Authentication_Strategy__c,
+        &quot;PENDING_CONFIGURATION&quot;
+    )
+)</errorConditionFormula>
+    <errorMessage>Authentication Strategy must be finalized before the vendor is approved or activated.</errorMessage>
+</ValidationRule>

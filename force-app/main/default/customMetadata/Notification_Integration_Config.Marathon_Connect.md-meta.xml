@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Marathon Notification Integration</label>
+    <protected>false</protected>
+    <values>
+        <field>Environment__c</field>
+        <value xsi:type="xsd:string">QA</value>
+    </values>
+    <values>
+        <field>Is_Enabled__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Maximum_Events_Per_Dispatch__c</field>
+        <value xsi:type="xsd:double">50.0</value>
+    </values>
+    <values>
+        <field>Named_Credential__c</field>
+        <value xsi:type="xsd:string">Marathon_Connect_Webhook</value>
+    </values>
+    <values>
+        <field>Payload_Version__c</field>
+        <value xsi:type="xsd:string">1.0</value>
+    </values>
+    <values>
+        <field>Success_Status_Codes__c</field>
+        <value xsi:type="xsd:string">200,202</value>
+    </values>
+    <values>
+        <field>Webhook_Path__c</field>
+        <value xsi:type="xsd:string">/api/webhooks/notification</value>
+    </values>
+</CustomMetadata>

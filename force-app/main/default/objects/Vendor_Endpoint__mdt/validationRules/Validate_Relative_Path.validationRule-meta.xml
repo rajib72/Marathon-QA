@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Relative_Path</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    ISBLANK(Relative_Path__c),
+    LEFT(Relative_Path__c, 1) &lt;&gt; &quot;/&quot;,
+    CONTAINS(Relative_Path__c, &quot;://&quot;),
+    CONTAINS(Relative_Path__c, &quot;?&quot;),
+    CONTAINS(Relative_Path__c, &quot;#&quot;)
+)</errorConditionFormula>
+    <errorMessage>Enter a valid relative API path beginning with /. Do not enter a complete URL, query string, or fragment.</errorMessage>
+</ValidationRule>

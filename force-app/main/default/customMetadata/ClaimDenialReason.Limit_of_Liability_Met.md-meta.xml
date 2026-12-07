@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Limit of Liability Met</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">V – LIMIT OF LIABILITY - The dollar total of all benefits paid or payable under this contract shall not exceed the
+Average Cash Value of the vehicle according to current National Auto Dealers Association standards at time
+of breakdown. The total dollar benefits payable for any single repair or replacement shall not exceed the cash
+value of the vehicle immediately prior to breakdown as determined by the most recent national auto research
+black book for a vehicle in average condition.</value>
+    </values>
+</CustomMetadata>

@@ -3,10 +3,10 @@
     <active>true</active>
     <allowRecall>false</allowRecall>
     <allowedSubmitters>
-        <type>owner</type>
+        <type>allInternalUsers</type>
     </allowedSubmitters>
     <allowedSubmitters>
-        <type>allInternalUsers</type>
+        <type>owner</type>
     </allowedSubmitters>
     <approvalPageFields>
         <field>Name</field>
@@ -57,6 +57,7 @@
         </action>
     </initialSubmissionActions>
     <label>High-Value Claim Approval</label>
+    <processOrder>1</processOrder>
     <recordEditability>AdminOrCurrentApprover</recordEditability>
     <showApprovalHistory>true</showApprovalHistory>
 </ApprovalProcess>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Display_Order</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    ISBLANK(Display_Order__c),
+    Display_Order__c &lt;= 0
+)</errorConditionFormula>
+    <errorMessage>Display Order must be greater than zero.</errorMessage>
+</ValidationRule>

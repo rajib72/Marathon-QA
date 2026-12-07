@@ -92,6 +92,11 @@ public without sharing class ClaimTriggerHandler {
         
         for (Claim newClaim : newClaims) {
             Claim oldClaim = oldClaimMap.get(newClaim.Id);
+
+            // Observe all statuses, including departures from Open.
+            NotificationEventKeyGenerator.observeFieldValue(
+                newClaim.Id, MONITORED_FIELD, newClaim.Status
+            );
             
             if (!isQualifyingStatusTransition(
                 newClaim,
@@ -178,7 +183,11 @@ public without sharing class ClaimTriggerHandler {
         
         
         for (Claim claimRecord : newClaims) {
-            
+
+            // Insert and update share the same monitored-field identity.
+            NotificationEventKeyGenerator.observeFieldValue(
+                claimRecord.Id, MONITORED_FIELD, claimRecord.Status
+            );
             
             if (
                 claimRecord.Status != TARGET_STATUS_OPEN
@@ -497,13 +506,11 @@ public without sharing class ClaimTriggerHandler {
         request.eventCode = mapping.Event_Code__c;
         
         request.eventKey =
-            NotificationEventKeyGenerator.forRecordEvent(
+            NotificationEventKeyGenerator.forObservedRecordEvent(
                 mapping.Event_Code__c,
                 newClaim.Id,
                 MONITORED_FIELD,
-                oldClaim.Status,
-                newClaim.Status,
-                eventTime
+                newClaim.Status
             );
         
         request.sourceObject = SOURCE_OBJECT;
@@ -543,13 +550,11 @@ buildInsertClaimOutboxRequest(
 
 
     request.eventKey =
-        NotificationEventKeyGenerator.forRecordEvent(
+        NotificationEventKeyGenerator.forObservedRecordEvent(
             mapping.Event_Code__c,
             claimRecord.Id,
-            'Status',
-            null,
-            claimRecord.Status,
-            eventTime
+            MONITORED_FIELD,
+            claimRecord.Status
         );
 
 

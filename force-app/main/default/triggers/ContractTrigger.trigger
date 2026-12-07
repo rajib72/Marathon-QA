@@ -32,11 +32,11 @@ trigger ContractTrigger on InsurancePolicy (
             );
         }
 
-        /*if (Trigger.isAfter && Trigger.isUpdate) {
+        if (Trigger.isAfter && Trigger.isUpdate) {
             ContractTriggerHandler.handleAfterUpdate(
                 Trigger.new,
                 Trigger.oldMap
             );
-        }*/
+        }
     }
 }

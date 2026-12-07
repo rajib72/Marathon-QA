@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Aggregation_Inbound_Only</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(Direction__c, &quot;OUTBOUND&quot;),
+    NOT(
+        ISPICKVAL(
+            Aggregation_Strategy__c,
+            &quot;NONE&quot;
+        )
+    )
+)</errorConditionFormula>
+    <errorMessage>Aggregation Strategy is only applicable to inbound and error mappings.</errorMessage>
+</ValidationRule>

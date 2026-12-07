@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tax_Cost_Mode__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Tax Cost Mode</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PENDING_CONFIRMATION</fullName>
+                <default>true</default>
+                <label>Pending Confirmation</label>
+            </value>
+            <value>
+                <fullName>NOT_APPLICABLE</fullName>
+                <default>false</default>
+                <label>Not Applicable</label>
+            </value>
+            <value>
+                <fullName>INCLUDED_IN_QUOTE</fullName>
+                <default>false</default>
+                <label>Included in Quote</label>
+            </value>
+            <value>
+                <fullName>SEPARATE_ENDPOINT</fullName>
+                <default>false</default>
+                <label>Separate Endpoint</label>
+            </value>
+            <value>
+                <fullName>ORDER_LEVEL_ONLY</fullName>
+                <default>false</default>
+                <label>Order Level Only</label>
+            </value>
+            <value>
+                <fullName>NOT_AVAILABLE</fullName>
+                <default>false</default>
+                <label>Not Available</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

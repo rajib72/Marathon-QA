@@ -2,7 +2,6 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Go_Live_Date__c</fullName>
     <description>Claims created prior to this date are excluded from high-value approval enforcement.</description>
-    <externalId>false</externalId>
     <fieldManageability>DeveloperControlled</fieldManageability>
     <label>Go Live Date</label>
     <required>false</required>

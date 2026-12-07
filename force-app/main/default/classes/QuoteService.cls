@@ -5,487 +5,409 @@
  */
 @RestResource(UrlMapping='/QuoteRequestService/*')
 global class QuoteService {
-    private class RateMatrixRowData {
-    Map<String, Object> inputData;
-    Map<String, Object> outputData;
-
-    RateMatrixRowData(
-        Map<String, Object> inputData,
-        Map<String, Object> outputData
-    ) {
-        this.inputData = inputData;
-        this.outputData = outputData;
-    }
-}
-
-private static Map<Id, RateMatrixRowData> rateMatrixRowDataCache =
-    new Map<Id, RateMatrixRowData>();
-    public static Map<String, Map<String,String>> responseMap = new Map<String, Map<String,String>>();
-    public static Map<String, List<Map<String,String>>> responseMapList = new Map<String, List<Map<String,String>>>();
-    public static Map<String, String> vehicleMap = new Map<String,String>();
+    public static Map<String, Map<String, String>> responseMap = new Map<String, Map<String, String>>();
+    public static Map<String, List<Map<String, String>>> responseMapList = new Map<String, List<Map<String, String>>>();
+    public static Map<String, String> vehicleMap = new Map<String, String>();
     public static RestRequest request = RestContext.request;
 
-   
+    @TestVisible
     private static Quote_Client_Config__mdt clientConfig;
-    
-   /**
- * Executes quote request
- * This method is invoked via an HTTP POST request.
- */
 
- //==========================================>commented by Joyita 6.11.26
-   @HttpPost
-    global static void processQuoteRequest() {
-        // Initialize response objects
-        
-        RestResponse response = RestContext.response;
-        QuoteService.EnduranceRequest requestObj;
-        
-        String responseStr = '';
-        
-        try {
-            // Deserialize request body to QuoteService.EnduranceRequest object
-            requestObj  = (QuoteService.EnduranceRequest) JSON.deserialize(
-                request.requestBody.toString(), QuoteService.EnduranceRequest.class
-            );
+    @TestVisible
+    private static String testMatrixNameOverride = '';
 
-            
-           
-String requestedUpToOrAddOn = requestObj.UpToorAddOn;
+    private static final String NO_QUOTES_ERROR = 'No quotes available for the requested criteria.';
+    private static final String UNEXPECTED_ERROR = 'An unexpected error occurred during processing.';
 
-QuoteService.ResponseGenerator successResponseObj;
-
-if (String.isBlank(requestedUpToOrAddOn)) {
-
-    // Generate both UpTo and AddOn quotes
-    successResponseObj = generateAllQuoteRequest(requestObj);
-
-} else {
-
-    // Generate only the requested quote type
-    successResponseObj =
-        generateQuoteRequest(requestObj, requestedUpToOrAddOn);
-}
-
-responseStr = JSON.serialize(successResponseObj);
-
-
-        } catch (Exception e) {
-            // populating the error response
-            if(requestObj == null) {
-                Map<String, Object> tempMap = (Map<String, Object>) JSON.deserializeUntyped(request.requestBody.toString());
-                vehicleMap.put('VIN', string.valueOf(tempMap.get('VIN')));
-                vehicleMap.put('Vehicle_Mileage_at_Contract_Inception',  string.valueOf(tempMap.get('Vehicle_Mileage_at_Contract_Inception')));
-                vehicleMap.put('Original_State',  string.valueOf(tempMap.get('Original_State')));
-                vehicleMap.put('Option_1',  string.valueOf(tempMap.get('Option_1')));
-                vehicleMap.put('Client',  string.valueOf(tempMap.get('Client')));
-                responseStr = generateErrorResponse('Bad Request. Please send request with correct data type.');
-            } else if(String.isEmpty(requestObj.VIN) || String.isEmpty(String.valueOf(requestObj.Vehicle_Mileage_at_Contract_Inception)) ||
-                String.isEmpty(requestObj.Original_State) || String.isEmpty(requestObj.Client)) {
-                responseStr = generateErrorResponse('Null value received for required field');
-            } else {
-                responseStr = generateErrorResponse(e.getMessage());
-            }
-            
-            //log error
-            QDX_LOG.error('Message*****'+e.getMessage()+'@@@@@@@@@@Line Number*******'+e.getLineNumber());
-            
-        } finally {
-            // Ensure logs are published regardless of success or failure
-            QDX_LOG.publish();
-        }
-        response.responseBody = Blob.valueOf(responseStr);
+    private static void resetTransactionState() {
+        responseMap.clear();
+        responseMapList.clear();
+        vehicleMap.clear();
+        clientConfig = null;
     }
 
+    private static Map<String, CalculationMatrix> getActiveMatricesByUniqueName(Set<String> uniqueNames) {
+        Map<String, CalculationMatrix> matricesByName = new Map<String, CalculationMatrix>();
+        if (uniqueNames == null || uniqueNames.isEmpty()) {
+            return matricesByName;
+        }
+
+        DateTime nowDt = System.now();
+        for (CalculationMatrix matrixRecord : [
+            SELECT Id, UniqueName,
+                (SELECT Id
+                 FROM CalculationMatrixVersions
+                 WHERE IsEnabled = TRUE
+                 AND (EndDateTime = NULL OR EndDateTime > :nowDt)
+                 ORDER BY Rank ASC, StartDateTime DESC, LastModifiedDate DESC
+                 LIMIT 1)
+            FROM CalculationMatrix
+            WHERE UniqueName IN :uniqueNames
+        ]) {
+            matricesByName.put(matrixRecord.UniqueName, matrixRecord);
+        }
+        return matricesByName;
+    }
+
+    /**
+     * Executes quote request
+     * This method is invoked via an HTTP POST request.
+     */
+    @HttpPost
+    global static void processQuoteRequest() {
+        RestRequest activeRequest = RestContext.request != null ? RestContext.request : request;
+        RestResponse response = RestContext.response;
+        QuoteService.EnduranceRequest requestObj;
+        String responseStr = '';
+
+        resetTransactionState();
+
+        try {
+            if (activeRequest == null || activeRequest.requestBody == null) {
+                throw new QuoteConfigurationException('Null value received for required field');
+            }
+
+            requestObj = (QuoteService.EnduranceRequest) JSON.deserialize(
+                activeRequest.requestBody.toString(),
+                QuoteService.EnduranceRequest.class
+            );
+
+            if (requestObj == null) {
+                throw new QuoteConfigurationException('Bad Request. Please send request with correct data type.');
+            }
+
+            if (isMissingRequiredField(requestObj)) {
+                throw new QuoteConfigurationException('Null value received for required field');
+            }
+
+            clientConfig = getAutoClientConfig(requestObj.Client);
+            validateAutoClientConfig(clientConfig);
+
+            String requestedUpToOrAddOn = resolveRequestedUpToOrAddOn(requestObj, activeRequest);
+            QuoteService.ResponseGenerator successResponseObj;
+
+            if (String.isBlank(requestedUpToOrAddOn)) {
+                successResponseObj = generateAllQuoteRequest(requestObj);
+            } else {
+                successResponseObj = generateQuoteRequest(requestObj, requestedUpToOrAddOn);
+            }
+
+            if (successResponseObj == null || successResponseObj.quotes == null || successResponseObj.quotes.isEmpty()) {
+                throw new QuoteConfigurationException(NO_QUOTES_ERROR);
+            }
+
+            responseStr = JSON.serialize(successResponseObj);
+        } catch (QuoteConfigurationException qe) {
+            responseStr = generateErrorResponse(qe.getMessage());
+            QDX_LOG.error('Validation Error*****' + qe.getMessage() + '@@@@@@@@@@Line Number*******' + qe.getLineNumber());
+        } catch (Exception e) {
+            if (requestObj == null) {
+                Map<String, Object> tempMap = parseRequestBodyMap(activeRequest);
+                vehicleMap.put('VIN', String.valueOf(tempMap.get('VIN')));
+                vehicleMap.put('Vehicle_Mileage_at_Contract_Inception', String.valueOf(tempMap.get('Vehicle_Mileage_at_Contract_Inception')));
+                vehicleMap.put('Original_State', String.valueOf(tempMap.get('Original_State')));
+                vehicleMap.put('Client', String.valueOf(tempMap.get('Client')));
+                responseStr = generateErrorResponse('Bad Request. Please send request with correct data type.');
+            } else if (isMissingRequiredField(requestObj)) {
+                responseStr = generateErrorResponse('Null value received for required field');
+            } else {
+                responseStr = generateErrorResponse(UNEXPECTED_ERROR);
+            }
+
+            QDX_LOG.error('Message*****' + e.getMessage() + '@@@@@@@@@@Line Number*******' + e.getLineNumber());
+        } finally {
+            QDX_LOG.publish();
+        }
+
+        if (response != null) {
+            response.responseBody = Blob.valueOf(responseStr);
+        }
+    }
+
+    private static Boolean isMissingRequiredField(QuoteService.EnduranceRequest requestObj) {
+        return String.isBlank(requestObj.VIN) ||
+            requestObj.Vehicle_Mileage_at_Contract_Inception == null ||
+            String.isBlank(requestObj.Original_State) ||
+            String.isBlank(requestObj.Client);
+    }
+
+    private static String resolveRequestedUpToOrAddOn(
+        QuoteService.EnduranceRequest requestObj,
+        RestRequest activeRequest
+    ) {
+        if (requestObj != null && String.isNotBlank(requestObj.UpToorAddOn)) {
+            return requestObj.UpToorAddOn.trim();
+        }
+
+        String paramVal = getCaseInsensitiveParam(activeRequest, 'UpToOrAddOn');
+        return String.isNotBlank(paramVal) ? paramVal.trim() : null;
+    }
+
+    private static String getCaseInsensitiveParam(RestRequest activeRequest, String targetKey) {
+        if (activeRequest == null || activeRequest.params == null || String.isBlank(targetKey)) {
+            return null;
+        }
+        for (String paramKey : activeRequest.params.keySet()) {
+            if (paramKey != null && paramKey.equalsIgnoreCase(targetKey)) {
+                return activeRequest.params.get(paramKey);
+            }
+        }
+        return null;
+    }
+
+    @TestVisible
     private static QuoteService.ResponseGenerator generateQuoteRequest(
         QuoteService.EnduranceRequest requestObj,
         String upToOrAddOn
     ) {
         requestObj.UpToorAddOn = upToOrAddOn;
-        return calculateQuotes(requestObj);
+        QuoteService.ResponseGenerator res = calculateQuotes(requestObj);
+        if (res == null || res.quotes == null || res.quotes.isEmpty()) {
+            throw new QuoteConfigurationException(NO_QUOTES_ERROR);
+        }
+        return res;
     }
 
-private static QuoteService.ResponseGenerator generateAllQuoteRequest(
-    QuoteService.EnduranceRequest requestObj
-) {
-    String originalUpToOrAddOn = requestObj.UpToorAddOn;
+    @TestVisible
+    private static QuoteService.ResponseGenerator generateAllQuoteRequest(
+        QuoteService.EnduranceRequest requestObj
+    ) {
+        String originalUpToOrAddOn = requestObj.UpToorAddOn;
 
-    try {
+        try {
+            QuoteService.ResponseGenerator combinedResponse =
+                calculateQuotesWithModes(requestObj, new List<String>{ 'UpTo', 'AddOn' });
 
-        // Generate UpTo quotes first
-        QuoteService.ResponseGenerator upToResponse =
-            generateQuoteRequest(requestObj, 'UpTo');
+            if (combinedResponse == null || combinedResponse.quotes == null || combinedResponse.quotes.isEmpty()) {
+                throw new QuoteConfigurationException(NO_QUOTES_ERROR);
+            }
 
-        System.debug('UPTO RESPONSE STATUS: ' +
-            (upToResponse == null ? null : upToResponse.status));
-
-        System.debug('UPTO QUOTE COUNT: ' +
-            (upToResponse == null || upToResponse.quotes == null
-                ? 0
-                : upToResponse.quotes.size()));
-
-       if (upToResponse == null ||
-    upToResponse.status != 200 ||
-    upToResponse.quotes == null ||
-    upToResponse.quotes.isEmpty()) {
-
-    throw new QuoteConfigurationException(
-        'Error generating UpTo quotes or no UpTo quotes found.'
-    );
-}
-
-        // Generate AddOn quotes next
-        QuoteService.ResponseGenerator addOnResponse =
-            generateQuoteRequest(requestObj, 'AddOn');
-
-        System.debug('ADDON RESPONSE STATUS: ' +
-            (addOnResponse == null ? null : addOnResponse.status));
-
-        System.debug('ADDON QUOTE COUNT: ' +
-            (addOnResponse == null || addOnResponse.quotes == null
-                ? 0
-                : addOnResponse.quotes.size()));
-
-        if (addOnResponse == null ||
-    addOnResponse.status != 200 ||
-    addOnResponse.quotes == null ||
-    addOnResponse.quotes.isEmpty()) {
-
-    throw new QuoteConfigurationException(
-        'Error generating AddOn quotes or no AddOn quotes found.'
-    );
-}
-
-        // Combine both responses
-        QuoteService.ResponseGenerator combinedResponse =
-            new QuoteService.ResponseGenerator();
-
-        combinedResponse.status = 200;
-        combinedResponse.error = '';
-        combinedResponse.payload = upToResponse.payload;
-        combinedResponse.quotes = new List<QuoteService.Quote>();
-
-        if (upToResponse.quotes != null) {
-            combinedResponse.quotes.addAll(upToResponse.quotes);
+            return combinedResponse;
+        } finally {
+            requestObj.UpToorAddOn = originalUpToOrAddOn;
         }
-
-        if (addOnResponse.quotes != null) {
-            combinedResponse.quotes.addAll(addOnResponse.quotes);
-        }
-
-        System.debug('COMBINED QUOTE COUNT: ' +
-            combinedResponse.quotes.size());
-
-        return combinedResponse;
-
-    } finally {
-        // Restore the original request value
-        requestObj.UpToorAddOn = originalUpToOrAddOn;
     }
-}
 
-
- /*   
-@HttpPost
-global static void processQuoteRequest() {
-
-    RestResponse response = RestContext.response;
-    EnduranceRequest requestObj;
-    String responseStr = '';
-
-    try {
-
-        requestObj = (EnduranceRequest) JSON.deserialize(
-            request.requestBody.toString(),
-            EnduranceRequest.class
-        );
-
-        ResponseGenerator successResponseObj =
-            calculateQuotes(requestObj);
-
-        responseStr = JSON.serialize(successResponseObj);
-
-    } catch (Exception e) {
-
+    /**
+     * Shared calculation method.
+     * Executes the Auto Decision Matrix logic for the configured client
+     * and returns the calculated quote response.
+     */
+    public static ResponseGenerator calculateQuotes(
+        EnduranceRequest requestObj
+    ) {
         if (requestObj == null) {
-
-            Map<String, Object> tempMap =
-                (Map<String, Object>) JSON.deserializeUntyped(
-                    request.requestBody.toString()
-                );
-
-            vehicleMap.put('VIN', String.valueOf(tempMap.get('VIN')));
-            vehicleMap.put(
-                'Vehicle_Mileage_at_Contract_Inception',
-                String.valueOf(
-                    tempMap.get('Vehicle_Mileage_at_Contract_Inception')
-                )
-            );
-            vehicleMap.put(
-                'Original_State',
-                String.valueOf(tempMap.get('Original_State'))
-            );
-            vehicleMap.put(
-                'Option_1',
-                String.valueOf(tempMap.get('Option_1'))
-            );
-            vehicleMap.put(
-                'Client',
-                String.valueOf(tempMap.get('Client'))
-            );
-
-            responseStr = generateErrorResponse(
-                'Bad Request. Please send request with correct data type.'
-            );
-
-        } else if (
-            String.isEmpty(requestObj.VIN) ||
-            requestObj.Vehicle_Mileage_at_Contract_Inception == null ||
-            String.isEmpty(requestObj.Original_State) ||
-            String.isEmpty(requestObj.Client) ||
-            String.isEmpty(requestObj.UpToorAddOn)
-        ) {
-
-            responseStr = generateErrorResponse(
-                'Null value received for required field'
-            );
-
-        } else {
-
-            responseStr = generateErrorResponse(e.getMessage());
+            throw new QuoteConfigurationException('Quote request cannot be null.');
         }
 
-        QDX_LOG.error(
-            'Message*****' + e.getMessage() +
-            '@@@@@@@@@@Line Number*******' + e.getLineNumber()
-        );
+        List<String> modes = String.isNotBlank(requestObj.UpToorAddOn)
+            ? new List<String>{ requestObj.UpToorAddOn.trim() }
+            : new List<String>{ 'UpTo', 'AddOn' };
 
-    } finally {
-
-        QDX_LOG.publish();
+        return calculateQuotesWithModes(requestObj, modes);
     }
 
-    response.responseBody = Blob.valueOf(responseStr);
-}*/
-
-
-/**
- * Shared calculation method.
- * Executes the existing Auto Decision Matrix logic
- * and returns the calculated quote response.
- */
-public static ResponseGenerator calculateQuotes(
-    EnduranceRequest requestObj
-) {
-
-    if (requestObj == null) {
-        throw new QuoteConfigurationException(
-            'Quote request cannot be null.'
-        );
-    }
-
-    // Clear previous calculation data.
-    responseMap.clear();
-    responseMapList.clear();
-    vehicleMap.clear();
-    clientConfig = null;
-
-    // Existing client configuration and Decision Matrix processing.
-    clientConfig = getAutoClientConfig(requestObj.Client);
-    validateAutoClientConfig(clientConfig);
-
-    setup(requestObj);
-
-    // Build the success response.
-    ResponseGenerator successResponseObj =
-        new ResponseGenerator();
-
-    Payload payload = new Payload();
-
-    List<Quote> quotes = new List<Quote>();
-
-    successResponseObj.status = 200;
-    successResponseObj.error = '';
-
-    payload.VIN = vehicleMap.get('VIN');
-
-    payload.Vehicle_Mileage_at_Contract_Inception =
-        Integer.valueOf(
-            vehicleMap.get('Vehicle_Mileage_at_Contract_Inception')
-        );
-
-    payload.Original_State = vehicleMap.get('Original_State');
-    payload.Option_1 = vehicleMap.get('Option_1');
-    payload.Client = vehicleMap.get('Client');
-    payload.UpToorAddOn = requestObj.UpToorAddOn;
-
-    // Build the quotes from the existing Decision Matrix results.
-    for (String key : responseMap.keySet()) {
-
-        if (!responseMapList.containsKey(key)) {
-            continue;
+    private static ResponseGenerator calculateQuotesWithModes(
+        EnduranceRequest requestObj,
+        List<String> expireTypes
+    ) {
+        if (requestObj == null) {
+            throw new QuoteConfigurationException('Quote request cannot be null.');
         }
 
-        for (Map<String, String> innerMap :
-             responseMapList.get(key)) {
+        resetTransactionState();
 
-            String baseReserve =
-                innerMap.get('BaseReserve RateCost') == null
-                ? '0'
-                : innerMap.get('BaseReserve RateCost');
+        clientConfig = getAutoClientConfig(requestObj.Client);
+        validateAutoClientConfig(clientConfig);
 
-            String surchargeCost =
-                responseMap.get(key).get('SurchargeCost') == null
-                ? '0'
-                : responseMap.get(key).get('SurchargeCost');
+        setupWithModes(requestObj, new Set<String>(expireTypes));
 
-            String allocationAmount =
-                responseMap.get(key).get('Allocation Amount') == null
-                ? '0'
-                : responseMap.get(key).get('Allocation Amount');
+        ResponseGenerator successResponseObj = new ResponseGenerator();
+        Payload payload = new Payload();
+        List<Quote> quotes = new List<Quote>();
+        Set<String> uniqueKeys = new Set<String>();
 
-            Decimal commission = 0;
-            Decimal premiumTax = 0;
+        successResponseObj.status = 200;
+        successResponseObj.error = '';
 
-            if (
-                responseMap.get(key).containsKey('Commission') &&
-                responseMap.get(key).get('Commission') == 'true' &&
-                innerMap.containsKey('Commission RateCost') &&
-                Decimal.valueOf(
-                    innerMap.get('Commission RateCost')
-                ) > 0
-            ) {
-                commission = Decimal.valueOf(
-                    innerMap.get('Commission RateCost')
-                );
+        payload.VIN = vehicleMap.get('VIN');
+        payload.Vehicle_Mileage_at_Contract_Inception =
+            String.isNotBlank(vehicleMap.get('Vehicle_Mileage_at_Contract_Inception'))
+            ? Integer.valueOf(vehicleMap.get('Vehicle_Mileage_at_Contract_Inception'))
+            : requestObj.Vehicle_Mileage_at_Contract_Inception;
+        payload.Original_State = vehicleMap.get('Original_State');
+        payload.Client = vehicleMap.get('Client');
+
+        Integer defaultValidationDays = clientConfig.Default_Validation_Days__c != null
+            ? Integer.valueOf(String.valueOf(clientConfig.Default_Validation_Days__c))
+            : 0;
+
+        // Preserve requested expireType ordering (e.g. UpTo rows before AddOn rows when both are requested)
+        for (String expireTypeOrder : expireTypes) {
+            String normalizedOrder = expireTypeOrder == null ? '' : expireTypeOrder.trim();
+
+            for (String key : responseMap.keySet()) {
+                if (!responseMapList.containsKey(key)) {
+                    continue;
+                }
+
+                Map<String, String> dealerData = responseMap.get(key);
+                Decimal surchargeCost = parseDecimalOrZero(dealerData.get('SurchargeCost'));
+                Integer validationDays = parseIntegerOrDefault(dealerData.get('ValidationDays'), defaultValidationDays);
+                Integer validationMiles = parseIntegerOrDefault(dealerData.get('ValidationMiles'), 0);
+
+                for (Map<String, String> innerMap : responseMapList.get(key)) {
+                    String rowExpire = safeString(innerMap.get('ExpiryType RateCost')).trim();
+                    if (
+                        expireTypes.size() > 1 &&
+                        String.isNotBlank(rowExpire) &&
+                        !rowExpire.equalsIgnoreCase(normalizedOrder)
+                    ) {
+                        continue;
+                    }
+
+                    Decimal baseReserve = parseDecimalOrZero(
+                        String.isNotBlank(innerMap.get('BaseReserve RateCost'))
+                            ? innerMap.get('BaseReserve RateCost')
+                            : innerMap.get('BasePrice RateCost')
+                    );
+
+                    // Prefer per-row allocation metadata populated by allocationCostLookup;
+                    // fall back to dealer-level responseMap for backwards compatibility.
+                    String allocationAmountStr = innerMap.containsKey('Allocation Amount')
+                        ? innerMap.get('Allocation Amount')
+                        : dealerData.get('Allocation Amount');
+                    Decimal allocationAmount = parseDecimalOrZero(allocationAmountStr);
+
+                    String useCommissionFlag = innerMap.containsKey('Commission')
+                        ? innerMap.get('Commission')
+                        : dealerData.get('Commission');
+                    String usePremiumTaxFlag = innerMap.containsKey('Premium Tax')
+                        ? innerMap.get('Premium Tax')
+                        : dealerData.get('Premium Tax');
+
+                    Decimal commission = 0;
+                    Decimal premiumTax = 0;
+
+                    if (
+                        'true'.equalsIgnoreCase(useCommissionFlag) &&
+                        String.isNotBlank(innerMap.get('Commission RateCost'))
+                    ) {
+                        Decimal rowCommission = parseDecimalOrZero(innerMap.get('Commission RateCost'));
+                        if (rowCommission > 0) {
+                            commission = rowCommission;
+                        }
+                    }
+
+                    if (
+                        'true'.equalsIgnoreCase(usePremiumTaxFlag) &&
+                        String.isNotBlank(innerMap.get('PremiumTax RateCost'))
+                    ) {
+                        Decimal rowPremiumTax = parseDecimalOrZero(innerMap.get('PremiumTax RateCost'));
+                        if (rowPremiumTax > 0) {
+                            premiumTax = rowPremiumTax;
+                        }
+                    }
+
+                    Decimal netDealerCost =
+                        baseReserve +
+                        surchargeCost +
+                        allocationAmount +
+                        commission +
+                        premiumTax;
+
+                    innerMap.put('Net_Dealer_Cost', String.valueOf(netDealerCost));
+                    innerMap.put('Net_Dealer_Cost_Divide_By_12', String.valueOf(netDealerCost / 12));
+
+                    Quote quote = new Quote();
+                    quote.Dealer_Program_Id = key;
+                    quote.Product = dealerData.get('Product');
+                    quote.Coverage_Level = dealerData.get('CoverageLevel');
+                    quote.New_Or_Used = dealerData.get('PurchaseType');
+                    quote.Contract_Term_Months = parseIntegerOrDefault(innerMap.get('TermMonths RateCost'), 0);
+                    quote.Contract_Term_Mileage = parseIntegerOrDefault(innerMap.get('TermMiles RateCost'), 0);
+                    quote.Validation_Days = validationDays;
+                    quote.Validation_Miles = validationMiles;
+                    quote.Deductible = parseDecimalOrZero(innerMap.get('Deductible RateCost'))
+                        .setScale(2, System.RoundingMode.HALF_UP);
+                    quote.Net_Dealer_Cost = netDealerCost.setScale(2, System.RoundingMode.HALF_UP);
+                    quote.Net_Dealer_Cost_Divide_By_12 = (netDealerCost / 12).setScale(2, System.RoundingMode.HALF_UP);
+                    quote.Surcharges = dealerData.get('Surcharges');
+                    quote.Rate_Class = innerMap.get('RateClass RateCost');
+
+                    String uniqueKey =
+                        quote.Dealer_Program_Id + '-' +
+                        quote.Coverage_Level + '-' +
+                        rowExpire.toLowerCase() + '-' +
+                        quote.Contract_Term_Months + '-' +
+                        quote.Contract_Term_Mileage + '-' +
+                        quote.Deductible + '-' +
+                        quote.Rate_Class;
+
+                    if (!uniqueKeys.contains(uniqueKey)) {
+                        quotes.add(quote);
+                        uniqueKeys.add(uniqueKey);
+                    }
+                }
             }
-
-            if (
-                responseMap.get(key).containsKey('Premium Tax') &&
-                responseMap.get(key).get('Premium Tax') == 'true' &&
-                innerMap.containsKey('PremiumTax RateCost') &&
-                Decimal.valueOf(
-                    innerMap.get('PremiumTax RateCost')
-                ) > 0
-            ) {
-                premiumTax = Decimal.valueOf(
-                    innerMap.get('PremiumTax RateCost')
-                );
-            }
-
-            Decimal netDealerCost =
-                Decimal.valueOf(baseReserve) +
-                Decimal.valueOf(surchargeCost) +
-                Decimal.valueOf(allocationAmount) +
-                commission +
-                premiumTax;
-
-            innerMap.put(
-                'Net_Dealer_Cost',
-                String.valueOf(netDealerCost)
-            );
-
-            innerMap.put(
-                'Net_Dealer_Cost_Divide_By_12',
-                String.valueOf(netDealerCost / 12)
-            );
-
-            Quote quote = new Quote();
-
-            quote.Dealer_Program_Id = key;
-            quote.Product = responseMap.get(key).get('Product');
-            quote.Coverage_Level =
-                responseMap.get(key).get('CoverageLevel');
-
-            quote.New_Or_Used =
-                responseMap.get(key).get('PurchaseType');
-
-            quote.Contract_Term_Months =
-                Integer.valueOf(
-                    innerMap.get('TermMonths RateCost')
-                );
-
-            quote.Contract_Term_Mileage =
-                Integer.valueOf(
-                    innerMap.get('TermMiles RateCost')
-                );
-
-            quote.Validation_Days =
-                Integer.valueOf(
-                    responseMap.get(key).get('ValidationDays')
-                );
-
-            quote.Validation_Miles =
-                Integer.valueOf(
-                    responseMap.get(key).get('ValidationMiles')
-                );
-
-            quote.Deductible =
-                Decimal.valueOf(
-                    innerMap.get('Deductible RateCost')
-                ).setScale(2, System.RoundingMode.HALF_UP);
-
-            quote.Net_Dealer_Cost =
-                netDealerCost.setScale(
-                    2,
-                    System.RoundingMode.HALF_UP
-                );
-
-            quote.Net_Dealer_Cost_Divide_By_12 =
-                (netDealerCost / 12).setScale(
-                    2,
-                    System.RoundingMode.HALF_UP
-                );
-
-            quote.Surcharges =
-                responseMap.get(key).get('Surcharges');
-
-            quote.Rate_Class =
-                innerMap.get('RateClass RateCost');
-
-            quotes.add(quote);
         }
+
+        successResponseObj.payload = payload;
+        successResponseObj.quotes = quotes;
+
+        return successResponseObj;
     }
 
-    successResponseObj.payload = payload;
-    successResponseObj.quotes = quotes;
+    private static Map<String, Object> parseRequestBodyMap(RestRequest activeRequest) {
+        if (activeRequest == null || activeRequest.requestBody == null) {
+            return new Map<String, Object>();
+        }
+        String rawBody = activeRequest.requestBody.toString();
+        if (String.isBlank(rawBody)) {
+            return new Map<String, Object>();
+        }
+        try {
+            Object parsed = JSON.deserializeUntyped(rawBody);
+            if (parsed instanceof Map<String, Object>) {
+                return (Map<String, Object>) parsed;
+            }
+        } catch (Exception ex) {
+            // Fall back to empty payload map if request body is not valid JSON
+        }
+        return new Map<String, Object>();
+    }
 
-    return successResponseObj;
-}
-
-
-
-
-    
     public static String generateErrorResponse(String errorMessage) {
+        RestRequest activeRequest = RestContext.request != null ? RestContext.request : request;
         QuoteService.ErrorResponseGenerator errorResponseObj = new QuoteService.ErrorResponseGenerator();
         QuoteService.ErrorPayload errorPayload = new QuoteService.ErrorPayload();
-        
-        Map<String, Object> tempMap = (Map<String, Object>) JSON.deserializeUntyped(request.requestBody.toString());
-        errorPayload.VIN =  string.valueOf(tempMap.get('VIN'));
+
+        Map<String, Object> tempMap = parseRequestBodyMap(activeRequest);
+        errorPayload.VIN = tempMap.get('VIN') == null ? null : String.valueOf(tempMap.get('VIN'));
         errorPayload.Vehicle_Mileage_at_Contract_Inception = tempMap.get('Vehicle_Mileage_at_Contract_Inception');
-        errorPayload.Original_State = string.valueOf(tempMap.get('Original_State'));
-        errorPayload.Option_1 = string.valueOf(tempMap.get('Option_1'));
-        errorPayload.Client = string.valueOf(tempMap.get('Client'));
-        errorPayload.UpToorAddOn = string.valueOf(tempMap.get('UpToorAddOn'));
+        errorPayload.Original_State = tempMap.get('Original_State') == null ? null : String.valueOf(tempMap.get('Original_State'));
+        errorPayload.Client = tempMap.get('Client') == null ? null : String.valueOf(tempMap.get('Client'));
         errorResponseObj.status = 400;
-        errorResponseObj.error = errorMessage;
+        errorResponseObj.error = String.isBlank(errorMessage) ? 'Unknown error' : errorMessage;
         errorResponseObj.payload = errorPayload;
         errorResponseObj.quotes = new List<QuoteService.Errorquotes>();
-        
+
         return JSON.serialize(errorResponseObj);
     }
-    
+
     private static Quote_Client_Config__mdt getAutoClientConfig(String clientName) {
-        if(String.isBlank(clientName)) {
+        if (String.isBlank(clientName)) {
             return null;
         }
 
-        for(Quote_Client_Config__mdt config : Quote_Client_Config__mdt.getAll().values()) {
-            if(config.Active__c &&
+        String normalizedClient = clientName.trim();
+        for (Quote_Client_Config__mdt config : Quote_Client_Config__mdt.getAll().values()) {
+            if (
+                config.Active__c &&
                 config.Auto_Enabled__c &&
                 String.isNotBlank(config.Client_Name__c) &&
-                config.Client_Name__c.equalsIgnoreCase(clientName)) {
+                config.Client_Name__c.trim().equalsIgnoreCase(normalizedClient)
+            ) {
                 return config;
             }
         }
@@ -494,759 +416,1159 @@ public static ResponseGenerator calculateQuotes(
     }
 
     private static void validateAutoClientConfig(Quote_Client_Config__mdt config) {
-        if(config == null) {
-            throw new QuoteConfigurationException('Client configuration not found or Auto quote service is not enabled for client.');
+        if (config == null) {
+            throw new QuoteConfigurationException('Unsupported or inactive client, or Auto quote service is not enabled for client.');
         }
 
-        if(String.isBlank(config.Auto_Dealer_Lookup_Matrix__c)) {
+        if (String.isBlank(config.Auto_Dealer_Lookup_Matrix__c)) {
             throw new QuoteConfigurationException('Auto Dealer Lookup Matrix is not configured for client.');
         }
 
-        if(String.isBlank(config.Auto_State_Set_Guide_Matrix__c)) {
+        if (String.isBlank(config.Auto_State_Set_Guide_Matrix__c)) {
             throw new QuoteConfigurationException('Auto State Set Guide Matrix is not configured for client.');
         }
 
-        if(String.isBlank(config.Auto_Coverage_Matrix__c)) {
+        if (String.isBlank(config.Auto_Coverage_Matrix__c)) {
             throw new QuoteConfigurationException('Auto Coverage Matrix is not configured for client.');
         }
     }
 
     /**
-     * the main setup methods that invokes child methods to populate response map
+     * Main setup method that invokes lookup steps to populate responseMap and responseMapList.
      */
     public static Void setup(QuoteService.EnduranceRequest requestObj) {
-        if(clientConfig == null) {
+        Set<String> expireTypes = String.isNotBlank(requestObj != null ? requestObj.UpToorAddOn : null)
+            ? new Set<String>{ requestObj.UpToorAddOn.trim() }
+            : new Set<String>{ 'UpTo', 'AddOn' };
+        setupWithModes(requestObj, expireTypes);
+    }
+
+    private static void setupWithModes(QuoteService.EnduranceRequest requestObj, Set<String> expireTypes) {
+        if (clientConfig == null) {
             clientConfig = getAutoClientConfig(requestObj.Client);
             validateAutoClientConfig(clientConfig);
         }
 
-        //popuate vehicleMap global variable
-        //String squishedVin = VinUtility.createSquishVIN(requestObj.VIN);
         List<String> squishVins = VinUtility.createAllSquishVINs(requestObj.VIN);
         String squishedVin = squishVins.isEmpty() ? null : squishVins[0];
-        vehicleMap.put('squishVin', squishedVin);
+
         vehicleMap.put('VIN', requestObj.VIN);
-        vehicleMap.put('Vehicle_Mileage_at_Contract_Inception', string.valueOf(requestObj.Vehicle_Mileage_at_Contract_Inception));
+        vehicleMap.put('Vehicle_Mileage_at_Contract_Inception', String.valueOf(requestObj.Vehicle_Mileage_at_Contract_Inception));
         vehicleMap.put('Original_State', requestObj.Original_State);
-        vehicleMap.put('Option_1', requestObj.Option_1);
         vehicleMap.put('Client', requestObj.Client);
-        
-        //query Vin Detail object
-        List<Vin_Detail__c> vinDetail = new List<Vin_Detail__c>([SELECT Id, MDL_YR__c, ENG_ASP_TRBL_CHGR_CD__c, ENG_ASP_SUP_CHGR_CD__c,
-            ENG_FUEL_DESC__c, DRV_TYP_CD__c FROM Vin_Detail__c WHERE VIN_SIGNI_PATTRN_MASK__c =: squishedVin LIMIT 1]);
-        if(!vinDetail.isEmpty()) {
-            vehicleMap.put('MakeYear', vinDetail[0].MDL_YR__c);
-            vehicleMap.put('Is Turbocharged?', vinDetail[0].ENG_ASP_TRBL_CHGR_CD__c == true ? 'Turbo' : '');
-            vehicleMap.put('Is Supercharged?', vinDetail[0].ENG_ASP_SUP_CHGR_CD__c == true ? 'Supercharger' : '');
-            vehicleMap.put('Fuel', vinDetail[0].ENG_FUEL_DESC__c);
-            String driveTrainVal = (String) vinDetail[0].DRV_TYP_CD__c;
-                if(driveTrainVal != null){
-                    if(driveTrainVal == '4WD' || driveTrainVal == '4FD' || driveTrainVal == '4RD') {
+
+        if (!squishVins.isEmpty()) {
+            List<Vin_Detail__c> vinDetails = [
+                SELECT Id, VIN_SIGNI_PATTRN_MASK__c, MDL_YR__c, ENG_ASP_TRBL_CHGR_CD__c,
+                       ENG_ASP_SUP_CHGR_CD__c, ENG_FUEL_DESC__c, DRV_TYP_CD__c
+                FROM Vin_Detail__c
+                WHERE VIN_SIGNI_PATTRN_MASK__c IN :squishVins
+            ];
+
+            Vin_Detail__c matchedDetail = pickMostSpecificVinDetail(vinDetails, squishVins);
+            if (matchedDetail != null) {
+                squishedVin = matchedDetail.VIN_SIGNI_PATTRN_MASK__c;
+                vehicleMap.put('vinDetailId', matchedDetail.Id);
+                vehicleMap.put('MakeYear', matchedDetail.MDL_YR__c);
+                vehicleMap.put('Is Turbocharged?', matchedDetail.ENG_ASP_TRBL_CHGR_CD__c == true ? 'Turbo' : '');
+                vehicleMap.put('Is Supercharged?', matchedDetail.ENG_ASP_SUP_CHGR_CD__c == true ? 'Supercharger' : '');
+                vehicleMap.put('Fuel', matchedDetail.ENG_FUEL_DESC__c);
+                String driveTrainVal = matchedDetail.DRV_TYP_CD__c;
+                if (driveTrainVal != null) {
+                    if (driveTrainVal == '4WD' || driveTrainVal == '4FD' || driveTrainVal == '4RD') {
                         vehicleMap.put('Drivetrain', '4WD');
-                    }
-                    else if(driveTrainVal == '4AWD' || driveTrainVal == 'AWD') {
+                    } else if (driveTrainVal == '4AWD' || driveTrainVal == 'AWD') {
                         vehicleMap.put('Drivetrain', 'AWD');
-                    }
-                }
-            
-        }
-        //call DM methods to populate responseMap global variable
-        dealerCodeLookup(requestObj.Client);
-        vehicleClassLookup();
-        //commented and added by Joyita 6.11.26
-        rateCostLookup(requestObj.UpToorAddOn);
-     // rateCostLookup();
-        stateSetLookup(requestObj.Client);
-        surchargeSetLookup();
-        callCoverageLevelDM();
-        if(clientConfig.Auto_Allocation_Enabled__c) {
-            allocationCostLookup(requestObj.Client);
-        }
-    }
-    
-    /**
-     * queries dealer code lookup DM and populates responseMap
-     */
-    public static Void dealerCodeLookup(String client) {
-
-List<CalculationMatrix> dealerLookupRec = [
-    SELECT Id,
-        (SELECT Id
-         FROM CalculationMatrixVersions
-         WHERE IsEnabled = TRUE
-         AND EndDateTime = NULL
-         LIMIT 1)
-    FROM CalculationMatrix
-    WHERE UniqueName = :clientConfig.Auto_Dealer_Lookup_Matrix__c
-];
-
-if (dealerLookupRec.isEmpty() ||
-    dealerLookupRec[0].CalculationMatrixVersions.isEmpty()) {
-    throw new QuoteConfigurationException(
-        'Configured Auto Dealer Lookup Matrix or its active version was not found.'
-    );
-}
-
-String responseBody = ContractUtility.fetchLookupTableRows(
-    dealerLookupRec[0].Id,
-    dealerLookupRec[0].CalculationMatrixVersions[0].Id
-);
-
-        //deserialize the response
-        Map<String, Object> jsonMap = (Map<String, Object>) JSON.deserializeUntyped(responseBody);
-        List<Object> rows = (List<Object>) jsonMap.get('rows');
-        if (rows != null && !rows.isEmpty()) {
-            Map<String, String> rowDataFieldsMap = new Map<String, String>();
-            for(Object data : rows) {
-                Map<String, Object> row = (Map<String, Object>) data;
-                Map<String, Object> rowData = (Map<String, Object>) row.get('rowData');
-                if(rowData != null) {
-                    if(String.valueOf(rowData.get('Client')) == client) {
-                        Map<String,String> columntoData = new Map<String, String>();
-                        columntoData.put('ClientAllocationTables', String.valueOf(rowData.get('ClientAllocationTables')));
-                        columntoData.put('RateSet', String.valueOf(rowData.get('RateSet')));
-                        columntoData.put('CoverageLevel', String.valueOf(rowData.get('CoverageLevel')));
-                        columntoData.put('ClassGuide', String.valueOf(rowData.get('ClassGuide')));
-                        columntoData.put('OptionSets', String.valueOf(rowData.get('OptionSets')));
-                        columntoData.put('Product', String.valueOf(rowData.get('Product')));
-                        columntoData.put('SurchargeSets', String.valueOf(rowData.get('SurchargeSets')));
-                        columntoData.put('StateSet', String.valueOf(rowData.get('StateSet')));
-                        
-                        responseMap.put(String.valueOf(rowData.get('DealerProgramId')), columntoData);
-                        //dealerCodeIdtoDetailsMap.put(String.valueOf(rowData.get('CoverageLevel')) + '#' + String.valueOf(rowData.get('Product')) + '#' + client, String.valueOf(rowData.get('DealerProgramId')));
                     }
                 }
             }
         }
+        vehicleMap.put('squishVin', squishedVin);
+
+        dealerCodeLookup(requestObj.Client);
+        vehicleClassLookup();
+        stateSetLookup(requestObj.Client);
+        rateCostLookupForModes(expireTypes);
+        surchargeSetLookup();
+        callCoverageLevelDM();
+        if (clientConfig.Auto_Allocation_Enabled__c) {
+            allocationCostLookup(requestObj.Client);
+        }
     }
-    
+
+    private static Vin_Detail__c pickMostSpecificVinDetail(List<Vin_Detail__c> vinDetails, List<String> squishPriority) {
+        if (vinDetails == null || vinDetails.isEmpty()) {
+            return null;
+        }
+        Map<String, Vin_Detail__c> byMask = new Map<String, Vin_Detail__c>();
+        for (Vin_Detail__c detail : vinDetails) {
+            if (!byMask.containsKey(detail.VIN_SIGNI_PATTRN_MASK__c)) {
+                byMask.put(detail.VIN_SIGNI_PATTRN_MASK__c, detail);
+            }
+        }
+        for (String mask : squishPriority) {
+            if (byMask.containsKey(mask)) {
+                return byMask.get(mask);
+            }
+        }
+        return vinDetails[0];
+    }
+
     /**
-     * queries vin class object and populates responseMap
+     * Queries dealer code lookup DM and populates responseMap for the configured client.
+     */
+    public static Void dealerCodeLookup(String client) {
+        if (clientConfig == null) {
+            clientConfig = getAutoClientConfig(client);
+            validateAutoClientConfig(clientConfig);
+        }
+
+        Map<String, CalculationMatrix> matrices = getActiveMatricesByUniqueName(
+            new Set<String>{ clientConfig.Auto_Dealer_Lookup_Matrix__c }
+        );
+        CalculationMatrix dealerLookupRec = matrices.get(clientConfig.Auto_Dealer_Lookup_Matrix__c);
+
+        if (dealerLookupRec == null || dealerLookupRec.CalculationMatrixVersions.isEmpty()) {
+            throw new QuoteConfigurationException(
+                'Configured Auto Dealer Lookup Matrix or its active version was not found.'
+            );
+        }
+
+        String responseBody = ContractUtility.fetchLookupTableRows(
+            dealerLookupRec.Id,
+            dealerLookupRec.CalculationMatrixVersions[0].Id
+        );
+
+        Map<String, Object> jsonMap = (Map<String, Object>) JSON.deserializeUntyped(responseBody);
+        List<Object> rows = jsonMap != null ? (List<Object>) jsonMap.get('rows') : null;
+        String normalizedClient = client == null ? '' : client.trim();
+
+        if (rows != null && !rows.isEmpty()) {
+            for (Object data : rows) {
+                Map<String, Object> row = (Map<String, Object>) data;
+                Map<String, Object> rowData = row != null ? (Map<String, Object>) row.get('rowData') : null;
+                if (rowData == null) {
+                    continue;
+                }
+
+                String matrixClient = rowData.get('Client') == null
+                    ? ''
+                    : String.valueOf(rowData.get('Client')).trim();
+
+                if (!matrixClient.equalsIgnoreCase(normalizedClient)) {
+                    continue;
+                }
+
+                String dealerProgramId = safeString(rowData.get('DealerProgramId'));
+                if (String.isBlank(dealerProgramId)) {
+                    continue;
+                }
+
+                Map<String, String> columntoData = new Map<String, String>();
+                columntoData.put('ClientAllocationTables', safeString(rowData.get('ClientAllocationTables')));
+                columntoData.put('RateSet', safeString(rowData.get('RateSet')));
+                columntoData.put('CoverageLevel', safeString(rowData.get('CoverageLevel')));
+                columntoData.put('ClassGuide', safeString(rowData.get('ClassGuide')));
+                columntoData.put('OptionSets', safeString(rowData.get('OptionSets')));
+                columntoData.put('Product', safeString(rowData.get('Product')));
+                columntoData.put('SurchargeSets', safeString(rowData.get('SurchargeSets')));
+                columntoData.put('StateSet', safeString(rowData.get('StateSet')));
+
+                responseMap.put(dealerProgramId, columntoData);
+            }
+        }
+
+        if (responseMap.isEmpty()) {
+            throw new QuoteConfigurationException(
+                'No dealer programs found for the supplied client.'
+            );
+        }
+    }
+
+    /**
+     * Queries VIN Class object and populates responseMap with vehicle class per dealer program.
      */
     public static Void vehicleClassLookup() {
-        Map<String, String> dealerCodetoClassGuide = new Map<String, String>();
-        for(String dealerCode : responseMap.keySet()) {
-            dealerCodetoClassGuide.put(dealerCode, responseMap.get(dealerCode).get('ClassGuide'));
+        String squishVin = vehicleMap.get('squishVin');
+        String vinDetailId = vehicleMap.get('vinDetailId');
+        if ((String.isBlank(squishVin) && String.isBlank(vinDetailId)) || responseMap.isEmpty()) {
+            return;
         }
-        for(VIN_Class__c vinClass : [SELECT Id, Class__c, Class_Guide_Name__c FROM VIN_Class__c WHERE
-            Squish_VIN__r.VIN_SIGNI_PATTRN_MASK__c =: vehicleMap.get('squishVin') AND Class_Guide_Name__c IN : dealerCodetoClassGuide.values()]) {
-            for(String dealerCode : responseMap.keySet()) {
-                if(vinClass.Class_Guide_Name__c == dealerCodetoClassGuide.get(dealerCode)) {
+
+        Map<String, String> dealerCodetoClassGuide = new Map<String, String>();
+        Set<String> classGuideNames = new Set<String>();
+        for (String dealerCode : responseMap.keySet()) {
+            String classGuide = responseMap.get(dealerCode).get('ClassGuide');
+            if (String.isNotBlank(classGuide)) {
+                dealerCodetoClassGuide.put(dealerCode, classGuide);
+                classGuideNames.add(classGuide);
+            }
+        }
+
+        if (classGuideNames.isEmpty()) {
+            return;
+        }
+
+        List<VIN_Class__c> vinClasses = String.isNotBlank(vinDetailId)
+            ? [
+                SELECT Id, Class__c, Class_Guide_Name__c
+                FROM VIN_Class__c
+                WHERE Squish_VIN__c = :vinDetailId
+                AND Class_Guide_Name__c IN :classGuideNames
+            ]
+            : [
+                SELECT Id, Class__c, Class_Guide_Name__c
+                FROM VIN_Class__c
+                WHERE Squish_VIN__r.VIN_SIGNI_PATTRN_MASK__c = :squishVin
+                AND Class_Guide_Name__c IN :classGuideNames
+            ];
+
+        for (VIN_Class__c vinClass : vinClasses) {
+            for (String dealerCode : dealerCodetoClassGuide.keySet()) {
+                String expectedGuide = dealerCodetoClassGuide.get(dealerCode);
+                if (expectedGuide != null && expectedGuide.equalsIgnoreCase(vinClass.Class_Guide_Name__c)) {
                     responseMap.get(dealerCode).put('class', vinClass.Class__c);
                 }
             }
         }
     }
-    
+
     /**
-     * queries state set guide DM and populates responseMap
+     * Queries state set guide DM and each dealer program's state set DM, validates active state,
+     * and populates Carrier on eligible dealer programs in responseMap.
      */
     public static Void stateSetLookup(String client) {
-List<CalculationMatrix> state_Set_GuideRec = [
-    SELECT Id,
-        (SELECT Id
-         FROM CalculationMatrixVersions
-         WHERE IsEnabled = TRUE
-         AND EndDateTime = NULL
-         LIMIT 1)
-    FROM CalculationMatrix
-    WHERE UniqueName = :clientConfig.Auto_State_Set_Guide_Matrix__c
-];
+        if (responseMap.isEmpty()) {
+            return;
+        }
 
-if (state_Set_GuideRec.isEmpty() ||
-    state_Set_GuideRec[0].CalculationMatrixVersions.isEmpty()) {
-    throw new QuoteConfigurationException(
-        'Configured Auto State Set Guide Matrix or its active version was not found.'
-    );
-}
+        if (clientConfig == null) {
+            clientConfig = getAutoClientConfig(client);
+            validateAutoClientConfig(clientConfig);
+        }
 
-Set<String> matrixNames = new Set<String>();
-Map<String, Map<String, String>> uniqueNametoFieldDetails =
-    new Map<String, Map<String, String>>();
+        Map<String, CalculationMatrix> guideMatrices = getActiveMatricesByUniqueName(
+            new Set<String>{ clientConfig.Auto_State_Set_Guide_Matrix__c }
+        );
+        CalculationMatrix stateSetGuideRec = guideMatrices.get(clientConfig.Auto_State_Set_Guide_Matrix__c);
 
-// Instantiate HTTP request and response objects
-String responseBody = ContractUtility.fetchLookupTableRows(
-    state_Set_GuideRec[0].Id,
-    state_Set_GuideRec[0].CalculationMatrixVersions[0].Id
-);
+        if (stateSetGuideRec == null || stateSetGuideRec.CalculationMatrixVersions.isEmpty()) {
+            throw new QuoteConfigurationException(
+                'Configured Auto State Set Guide Matrix or its active version was not found.'
+            );
+        }
+
+        String responseBody = ContractUtility.fetchLookupTableRows(
+            stateSetGuideRec.Id,
+            stateSetGuideRec.CalculationMatrixVersions[0].Id
+        );
         Map<String, Object> jsonMap = (Map<String, Object>) JSON.deserializeUntyped(responseBody);
-        List<Object> rows = (List<Object>) jsonMap.get('rows');
-        if (rows != null && !rows.isEmpty()) {
-            Map<String, String> rowDataFieldsMap = new Map<String, String>();
-            for(String key : responseMapList.keySet()) {
-                for(Object data : rows) {
-                    Map<String, Object> row = (Map<String, Object>) data;
-                    Map<String, Object> rowData = (Map<String, Object>) row.get('rowData');
-                    
-                    //creates a key value mapping that will be used to populate responseMap
-                    if(String.valueOf(rowData.get('Client')) == client) {
-                        String matrixName = fetchMetadatabyTableName(String.valueOf(rowData.get('StateSet')), '').Decision_Matrix_Name__c;
-                        matrixNames.add(matrixName);
-                    }
+        List<Object> guideRows = jsonMap != null ? (List<Object>) jsonMap.get('rows') : null;
+
+        String normalizedClient = client == null ? '' : client.trim();
+        Map<String, String> prodCovToStateSet = new Map<String, String>();
+        String clientDefaultStateSet;
+
+        if (guideRows != null) {
+            for (Object data : guideRows) {
+                Map<String, Object> row = (Map<String, Object>) data;
+                Map<String, Object> rowData = row != null ? (Map<String, Object>) row.get('rowData') : null;
+                if (rowData == null) {
+                    continue;
+                }
+
+                String rowClient = safeString(rowData.get('Client'));
+                if (String.isNotBlank(rowClient) && !rowClient.trim().equalsIgnoreCase(normalizedClient)) {
+                    continue;
+                }
+
+                String stateSetTable = safeString(rowData.get('StateSet'));
+                if (String.isBlank(stateSetTable)) {
+                    continue;
+                }
+
+                String rowProduct = safeString(rowData.get('Product'));
+                String rowCoverage = safeString(rowData.get('CoverageLevel'));
+                if (String.isNotBlank(rowProduct) || String.isNotBlank(rowCoverage)) {
+                    String prodCovKey = buildProductCoverageKey(rowProduct, rowCoverage);
+                    prodCovToStateSet.put(prodCovKey, stateSetTable.trim());
+                } else if (String.isBlank(clientDefaultStateSet)) {
+                    clientDefaultStateSet = stateSetTable.trim();
                 }
             }
-            //queries state set DMs for each dealer code lookup record
-            if(!matrixNames.isEmpty()) {
-                Map<String, String> versionIdtoMatrixName = new Map<String, String>();
-               for (CalculationMatrix matrixRecord : [
-    SELECT Id, UniqueName,
-        (SELECT Id
-         FROM CalculationMatrixVersions
-         WHERE IsEnabled = TRUE
-         AND EndDateTime = NULL
-         LIMIT 1)
-    FROM CalculationMatrix
-    WHERE UniqueName IN :matrixNames
-]) {
-    if (matrixRecord.CalculationMatrixVersions.isEmpty()) {
-        throw new QuoteConfigurationException(
-            'Configured State Set Decision Matrix ' +
-            matrixRecord.UniqueName +
-            ' does not have an active version.'
-        );
-    }
+        }
 
-    versionIdtoMatrixName.put(
-        matrixRecord.CalculationMatrixVersions[0].Id,
-        matrixRecord.UniqueName
-    );
-}
+        Map<String, List<String>> dealerCodeToCandidates = new Map<String, List<String>>();
+        Set<String> allCandidateMatrixNames = new Set<String>();
 
-                Set<String> versionIds = versionIdtoMatrixName != null ? versionIdtoMatrixName.keySet() : null;
-                if (!versionIds.isEmpty()) {
-                    //iterating over matrix version records
-                    for(String versionId : versionIds) {
-                        String uniqueName = versionIdtoMatrixName.containsKey(versionId) ? versionIdtoMatrixName.get(versionId) : '';
-                        //fetching related matrix rows records
-                        for(CalculationMatrixRow matrixRecord : [SELECT Id, Name, InputData, OutputData, CalculationMatrixVersionId FROM CalculationMatrixRow where CalculationMatrixVersionId = : versionId]) {
-                            Map<String, Object> rowData = (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.OutputData);
-                            Map<String, Object> rowInputData = (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.InputData);
-                            
-                            if(rowData != null && rowInputData  != null && String.valueOf(rowInputData.get('State')) == vehicleMap.get('Original_State')) {
-                                rowDataFieldsMap = new Map<String, String>();
-                                rowDataFieldsMap.put('Carrier', String.valueOf(rowData.get('Carrier')));
-                                //adding row details per matrix record
-                                uniqueNametoFieldDetails.put(uniqueName, rowDataFieldsMap);
-                            }
+        for (String dealerCode : responseMap.keySet()) {
+            Map<String, String> dealerData = responseMap.get(dealerCode);
+            String prodCovKey = buildProductCoverageKey(dealerData.get('Product'), dealerData.get('CoverageLevel'));
+            String stateSetTable = prodCovToStateSet.containsKey(prodCovKey)
+                ? prodCovToStateSet.get(prodCovKey)
+                : (String.isNotBlank(dealerData.get('StateSet')) ? dealerData.get('StateSet').trim() : clientDefaultStateSet);
+
+            if (String.isBlank(stateSetTable)) {
+                continue;
+            }
+
+            List<String> candidates = resolveCandidateMatrixNames(stateSetTable, '');
+            if (!candidates.isEmpty()) {
+                dealerCodeToCandidates.put(dealerCode, candidates);
+                allCandidateMatrixNames.addAll(candidates);
+            }
+        }
+
+        String requestedState = vehicleMap.get('Original_State');
+        String normalizedState = requestedState == null ? '' : requestedState.trim();
+
+        if (allCandidateMatrixNames.isEmpty() || String.isBlank(normalizedState)) {
+            throw new QuoteConfigurationException(
+                'Quote Request Failed: State ' + requestedState + ' is not on the State Set.'
+            );
+        }
+
+        Map<String, CalculationMatrix> stateMatrices = getActiveMatricesByUniqueName(allCandidateMatrixNames);
+        Map<String, String> matrixNameToVersionId = new Map<String, String>();
+        Set<String> versionIds = new Set<String>();
+
+        for (String matrixName : stateMatrices.keySet()) {
+            CalculationMatrix matrixRec = stateMatrices.get(matrixName);
+            if (!matrixRec.CalculationMatrixVersions.isEmpty()) {
+                String vId = matrixRec.CalculationMatrixVersions[0].Id;
+                matrixNameToVersionId.put(matrixName, vId);
+                versionIds.add(vId);
+            }
+        }
+
+        if (versionIds.isEmpty()) {
+            throw new QuoteConfigurationException(
+                'Quote Request Failed: State ' + requestedState + ' is not on the State Set.'
+            );
+        }
+
+        Map<Id, Boolean> versionStateFound = new Map<Id, Boolean>();
+        Map<Id, Boolean> versionStateActive = new Map<Id, Boolean>();
+        Map<Id, String> versionCarrier = new Map<Id, String>();
+        String quotedState = '"' + normalizedState + '"';
+
+        for (CalculationMatrixRow matrixRecord : [
+            SELECT InputData, OutputData, CalculationMatrixVersionId
+            FROM CalculationMatrixRow
+            WHERE CalculationMatrixVersionId IN :versionIds
+        ]) {
+            if (String.isBlank(matrixRecord.InputData) || !matrixRecord.InputData.containsIgnoreCase(quotedState)) {
+                continue;
+            }
+
+            Map<String, Object> rowInputData = (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.InputData);
+            if (rowInputData == null) {
+                continue;
+            }
+
+            String rowState = safeString(rowInputData.get('State'));
+            if (String.isNotBlank(rowState) && rowState.trim().equalsIgnoreCase(normalizedState)) {
+                versionStateFound.put(matrixRecord.CalculationMatrixVersionId, true);
+                Object activeVal = rowInputData.get('Active');
+                if (activeVal != null && (Boolean.valueOf(activeVal) || String.valueOf(activeVal).trim().equalsIgnoreCase('true'))) {
+                    versionStateActive.put(matrixRecord.CalculationMatrixVersionId, true);
+                    if (String.isNotBlank(matrixRecord.OutputData)) {
+                        Map<String, Object> rowData = (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.OutputData);
+                        if (rowData != null) {
+                            versionCarrier.put(matrixRecord.CalculationMatrixVersionId, safeString(rowData.get('Carrier')));
                         }
                     }
                 }
             }
-            //populate response map
-            if(uniqueNametoFieldDetails.size() > 0) {
-                for(String key : uniqueNametoFieldDetails.keySet()) {
-                    for(String dealerCodeId : responseMapList.keySet()) {
-                        responseMap.get(dealerCodeId).putAll(uniqueNametoFieldDetails.get(key));
+        }
+
+        Boolean anyStateFound = false;
+        Boolean anyStateActive = false;
+        Set<String> inactiveDealerCodes = new Set<String>();
+
+        for (String dealerCode : responseMap.keySet()) {
+            List<String> candidates = dealerCodeToCandidates.get(dealerCode);
+            Id chosenVersionId;
+            if (candidates != null) {
+                for (String candidate : candidates) {
+                    if (matrixNameToVersionId.containsKey(candidate)) {
+                        chosenVersionId = Id.valueOf(matrixNameToVersionId.get(candidate));
+                        break;
                     }
                 }
             }
-            
+
+            if (chosenVersionId == null) {
+                inactiveDealerCodes.add(dealerCode);
+                continue;
+            }
+
+            Boolean stateFound = versionStateFound.get(chosenVersionId) == true;
+            Boolean stateActive = versionStateActive.get(chosenVersionId) == true;
+
+            if (stateFound) {
+                anyStateFound = true;
+            }
+
+            if (stateFound && stateActive) {
+                anyStateActive = true;
+                String carrier = versionCarrier.get(chosenVersionId);
+                if (String.isNotBlank(carrier)) {
+                    responseMap.get(dealerCode).put('Carrier', carrier);
+                }
+            } else {
+                inactiveDealerCodes.add(dealerCode);
+            }
+        }
+
+        for (String inactiveCode : inactiveDealerCodes) {
+            responseMap.remove(inactiveCode);
+        }
+
+        if (!anyStateFound || responseMap.isEmpty()) {
+            if (anyStateFound && !anyStateActive) {
+                throw new QuoteConfigurationException(
+                    'Quote Request Failed: State ' + requestedState + ' is inactive or restricted.'
+                );
+            }
+            throw new QuoteConfigurationException(
+                'Quote Request Failed: State ' + requestedState + ' is not on the State Set.'
+            );
         }
     }
-    
+
     /**
-     * queries metadata records and returns particular record
+     * Queries metadata records and returns the matching DecisionMatrixMapping__mdt record.
      */
     public static DecisionMatrixMapping__mdt fetchMetadatabyTableName(String tableName, String coverageLevel) {
-        DecisionMatrixMapping__mdt obj = new DecisionMatrixMapping__mdt();
-        for(DecisionMatrixMapping__mdt metadataObj : DecisionMatrixMapping__mdt.getAll().values()) {
-            if(metadataObj.Table_Name__c == tableName) {
-                if(String.isEmpty(coverageLevel)) {
-                    obj =  metadataObj;
-                } else if(metadataObj.Coverage_Level__c == coverageLevel){
-                    obj =  metadataObj;
+        List<DecisionMatrixMapping__mdt> matches = fetchAllMetadataMatches(tableName, coverageLevel);
+        return matches.isEmpty() ? new DecisionMatrixMapping__mdt() : matches[0];
+    }
+
+    /**
+     * Queries metadata records and returns all matching DecisionMatrixMapping__mdt records.
+     */
+    public static List<DecisionMatrixMapping__mdt> fetchAllMetadataMatches(String tableName, String coverageLevel) {
+        List<DecisionMatrixMapping__mdt> matches = new List<DecisionMatrixMapping__mdt>();
+        if (String.isBlank(tableName)) {
+            return matches;
+        }
+
+        String normalizedTable = tableName.trim();
+        String normalizedCoverage = String.isBlank(coverageLevel) ? null : coverageLevel.trim();
+
+        for (DecisionMatrixMapping__mdt metadataObj : DecisionMatrixMapping__mdt.getAll().values()) {
+            if (
+                String.isNotBlank(metadataObj.Table_Name__c) &&
+                metadataObj.Table_Name__c.trim().equalsIgnoreCase(normalizedTable)
+            ) {
+                if (normalizedCoverage == null) {
+                    matches.add(metadataObj);
+                } else if (
+                    String.isNotBlank(metadataObj.Coverage_Level__c) &&
+                    metadataObj.Coverage_Level__c.trim().equalsIgnoreCase(normalizedCoverage)
+                ) {
+                    matches.add(metadataObj);
                 }
             }
         }
-        return obj;
+        return matches;
     }
-    
+
+    private static List<String> resolveCandidateMatrixNames(String tableName, String coverageLevel) {
+        List<String> candidates = new List<String>();
+        if (Test.isRunningTest() && String.isNotBlank(testMatrixNameOverride)) {
+            candidates.add(testMatrixNameOverride);
+            return candidates;
+        }
+
+        for (DecisionMatrixMapping__mdt mdt : fetchAllMetadataMatches(tableName, coverageLevel)) {
+            if (String.isNotBlank(mdt.Decision_Matrix_Name__c) && !candidates.contains(mdt.Decision_Matrix_Name__c)) {
+                candidates.add(mdt.Decision_Matrix_Name__c);
+            }
+        }
+        return candidates;
+    }
+
     /**
-     * queries rate set guide DM and populates responseMap
+     * Queries rate set DM for a single ExpireType and populates responseMapList per dealer program.
      */
     public static Void rateCostLookup(String UpToorAddOn) {
-        Map<String, List<String>> dealerCodeDetailsMap = new Map<String, List<String>>();
-        Map<String, List<String>> concatinatedDetailsMap = new Map<String, List<String>>();
-        //Map<String, Map<String, String>> uniqueNametoFieldDetails = new Map<String, Map<String, String>>();
-        for(String key : responseMap.keySet()) {
-            String rateSet = responseMap.get(key).get('RateSet');
-            String coverageLevel = responseMap.get(key).get('CoverageLevel');
-            String matrixName = fetchMetadatabyTableName(rateSet, coverageLevel).Decision_Matrix_Name__c;
-            //populates map that stores matrix name for each row on dealer code lookup along with dealer code id as value
-            if(dealerCodeDetailsMap.containsKey(matrixName)) {
-                dealerCodeDetailsMap.get(matrixName).add(key);
-            } else {
-                dealerCodeDetailsMap.put(matrixName, new List<String>{key});
-            }
-            
-            String coverageName = responseMap.get(key).get('CoverageLevel');
-            String rateClass = responseMap.get(key).get('class');
-            String minMiles = vehicleMap.get('Vehicle_Mileage_at_Contract_Inception');
-            Decimal minMilesDecimal = minMiles.contains('.') ? Decimal.valueOf(minMiles) : Decimal.valueOf(minMiles + '.0');
-            Integer makeYear = Integer.valueOf(vehicleMap.get('MakeYear'));
-            String expireType = UpToorAddOn;
-            String yearDiff = String.valueOf(System.today().year() - makeYear) + '.0';
-            System.debug('===== RATE LOOKUP INPUT =====');
-System.debug('UPTO OR ADDON: ' + UpToorAddOn);
-System.debug('COVERAGE NAME: ' + coverageName);
-System.debug('RATE CLASS: ' + rateClass);
-System.debug('MIN MILES: ' + minMilesDecimal);
-System.debug('YEAR DIFFERENCE: ' + yearDiff);
-System.debug('MATRIX NAME: ' + matrixName);
-            
-            //creates a key that will be used to fetch the particular record from rate set DM
-            String concatinatedStr = coverageName + '#' + rateClass + '#' + expireType + '#' + minMilesDecimal + '#' + yearDiff;
-            if(concatinatedDetailsMap.containsKey(matrixName)) {
-                concatinatedDetailsMap.get(matrixName).add(concatinatedStr);
-            } else {
-                concatinatedDetailsMap.put(matrixName, new List<String>{concatinatedStr});
+        Set<String> expireTypes = String.isNotBlank(UpToorAddOn)
+            ? new Set<String>{ UpToorAddOn.trim() }
+            : new Set<String>{ 'UpTo', 'AddOn' };
+        rateCostLookupForModes(expireTypes);
+    }
+
+    private static void rateCostLookupForModes(Set<String> expireTypes) {
+        if (responseMap.isEmpty() || expireTypes == null || expireTypes.isEmpty()) {
+            return;
+        }
+
+        String minMilesStr = vehicleMap.get('Vehicle_Mileage_at_Contract_Inception');
+        String makeYearStr = vehicleMap.get('MakeYear');
+        if (String.isBlank(minMilesStr) || String.isBlank(makeYearStr)) {
+            throw new QuoteConfigurationException('Unable to determine vehicle mileage or model year for VIN.');
+        }
+
+        Decimal minMilesDecimal = Decimal.valueOf(minMilesStr.trim());
+        Integer makeYear = Integer.valueOf(makeYearStr.trim());
+        Decimal yearDiffDecimal = Decimal.valueOf(System.today().year() - makeYear);
+
+        Set<String> normalizedExpireTypes = new Set<String>();
+        for (String exp : expireTypes) {
+            if (String.isNotBlank(exp)) {
+                normalizedExpireTypes.add(exp.trim().toLowerCase());
             }
         }
-        
-       if (!dealerCodeDetailsMap.isEmpty()) {
-    Map<String, String> versionIdtoMatrixName =
-        new Map<String, String>();
-
-    // Query Rate Set Decision Matrices and active versions
-    List<CalculationMatrix> matrixRecordList = [
-        SELECT Id, UniqueName,
-            (
-                SELECT Id
-                FROM CalculationMatrixVersions
-                WHERE IsEnabled = TRUE
-                AND EndDateTime = NULL
-                LIMIT 1
-            )
-        FROM CalculationMatrix
-        WHERE UniqueName IN :dealerCodeDetailsMap.keySet()
-    ];
-
-    // Validate active versions and populate the map
-    for (CalculationMatrix rec : matrixRecordList) {
-    if (rec.CalculationMatrixVersions.isEmpty()) {
-        throw new QuoteConfigurationException(
-            'Rate Set Decision Matrix ' + rec.UniqueName +
-            ' does not have an active version.'
-        );
-    }
-
-    versionIdtoMatrixName.put(
-        rec.CalculationMatrixVersions[0].Id,
-        rec.UniqueName
-    );
-}
-  if(!versionIdtoMatrixName.isEmpty()) {
-                Set<String> versionIds = versionIdtoMatrixName.keySet();
-                //iterating over matrix version records
-                for(String versionId : versionIds) {
-                    List<Map<String, String>> rowDataFieldsMapList = new List<Map<String, String>>();
-                    String uniqueName = versionIdtoMatrixName.containsKey(versionId) ? versionIdtoMatrixName.get(versionId) : '';
-                    //fetching related matrix rows records
-
-for (CalculationMatrixRow matrixRecord : [
-    SELECT Id, Name, InputData, OutputData, CalculationMatrixVersionId
-    FROM CalculationMatrixRow
-    WHERE CalculationMatrixVersionId = :versionId
-]) {
-    System.debug('CACHE SIZE: ' + rateMatrixRowDataCache.size());
-System.debug('CACHE CONTAINS ROW: ' + rateMatrixRowDataCache.containsKey(matrixRecord.Id));
-    RateMatrixRowData cachedRow;
-
-    if (rateMatrixRowDataCache.containsKey(matrixRecord.Id)) {
-        cachedRow = rateMatrixRowDataCache.get(matrixRecord.Id);
-    } else {
-        Map<String, Object> rowData =
-            (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.OutputData);
-
-        Map<String, Object> rowInputData =
-            (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.InputData);
-
-        if (rowData != null && rowInputData != null) {
-            cachedRow = new RateMatrixRowData(rowInputData, rowData);
-            rateMatrixRowDataCache.put(matrixRecord.Id, cachedRow);
+        if (normalizedExpireTypes.isEmpty()) {
+            return;
         }
-    }
 
-    if (cachedRow != null) {
-        Map<String, Object> rowData = cachedRow.outputData;
-        Map<String, Object> rowInputData = cachedRow.inputData;
+        Map<String, List<String>> dealerCodeToCandidates = new Map<String, List<String>>();
+        Set<String> allCandidateMatrixNames = new Set<String>();
 
-        // Existing filtering logic - unchanged
-        List<String> concatinatedValues =
-            concatinatedDetailsMap.containsKey(uniqueName)
-            ? concatinatedDetailsMap.get(uniqueName)[0].split('#')
-            : null;
-            System.debug('===== RATE MATRIX ROW CHECK =====');
-System.debug('MATRIX UNIQUE NAME: ' + uniqueName);
-System.debug('CONCATENATED VALUES: ' + concatinatedValues);
-System.debug('ROW INPUT DATA: ' + rowInputData);
-System.debug('ROW OUTPUT DATA: ' + rowData);
+        for (String dealerCode : responseMap.keySet()) {
+            Map<String, String> dealerData = responseMap.get(dealerCode);
+            // Skip programs that require a ClassGuide lookup when the VIN has no matching class
+            if (String.isNotBlank(dealerData.get('ClassGuide')) && String.isBlank(dealerData.get('class'))) {
+                continue;
+            }
 
-       
-if (concatinatedValues != null) {
+            String rateSet = dealerData.get('RateSet');
+            String coverageLevel = dealerData.get('CoverageLevel');
 
-    Boolean coverageMatches =
-        concatinatedValues[0] == String.valueOf(rowInputData.get('CoverageName'));
+            List<String> candidates = resolveCandidateMatrixNames(rateSet, coverageLevel);
+            if (!candidates.isEmpty()) {
+                dealerCodeToCandidates.put(dealerCode, candidates);
+                allCandidateMatrixNames.addAll(candidates);
+            }
+        }
 
-    Boolean rateClassMatches =
-        concatinatedValues[1] == String.valueOf(rowInputData.get('RateClass'));
+        if (allCandidateMatrixNames.isEmpty()) {
+            return;
+        }
 
-    Boolean expireTypeMatches =
-        concatinatedValues[2] == String.valueOf(rowInputData.get('ExpireType'));
+        Map<String, CalculationMatrix> matrices = getActiveMatricesByUniqueName(allCandidateMatrixNames);
+        Map<String, String> activeMatrixToVersionId = new Map<String, String>();
+        for (String matrixName : matrices.keySet()) {
+            CalculationMatrix matrixRec = matrices.get(matrixName);
+            if (!matrixRec.CalculationMatrixVersions.isEmpty()) {
+                activeMatrixToVersionId.put(matrixName, matrixRec.CalculationMatrixVersions[0].Id);
+            }
+        }
 
-    Boolean minMilesMatches =
-        Integer.valueOf(concatinatedValues[3]) >=
-        Integer.valueOf(rowInputData.get('MinMiles'));
+        Map<Id, List<String>> versionIdToDealerCodes = new Map<Id, List<String>>();
+        Map<Id, Set<String>> versionIdToRateClasses = new Map<Id, Set<String>>();
+        Map<Id, Set<String>> versionIdToCoverages = new Map<Id, Set<String>>();
 
-    Boolean maxMilesMatches =
-        Integer.valueOf(concatinatedValues[3]) <=
-        Integer.valueOf(rowData.get('MaxMiles'));
+        for (String dealerCode : dealerCodeToCandidates.keySet()) {
+            String chosenVersionId;
+            for (String candidate : dealerCodeToCandidates.get(dealerCode)) {
+                if (activeMatrixToVersionId.containsKey(candidate)) {
+                    chosenVersionId = activeMatrixToVersionId.get(candidate);
+                    break;
+                }
+            }
+            if (String.isNotBlank(chosenVersionId)) {
+                Id vId = Id.valueOf(chosenVersionId);
+                if (!versionIdToDealerCodes.containsKey(vId)) {
+                    versionIdToDealerCodes.put(vId, new List<String>());
+                    versionIdToRateClasses.put(vId, new Set<String>());
+                    versionIdToCoverages.put(vId, new Set<String>());
+                }
+                versionIdToDealerCodes.get(vId).add(dealerCode);
+                responseMapList.put(dealerCode, new List<Map<String, String>>());
 
-    Boolean minAgeMatches =
-        Integer.valueOf(concatinatedValues[4]) >=
-        Integer.valueOf(rowInputData.get('MinAge'));
-
-    Boolean maxAgeMatches =
-        Integer.valueOf(concatinatedValues[4]) <=
-        Integer.valueOf(rowData.get('MaxAge'));
-
-    if (String.valueOf(rowInputData.get('CoverageName')) == 'Elite Plus Used') {
-        System.debug('COVERAGE MATCH: ' + coverageMatches);
-        System.debug('RATE CLASS MATCH: ' + rateClassMatches);
-        System.debug('EXPIRE TYPE MATCH: ' + expireTypeMatches);
-        System.debug('MIN MILES MATCH: ' + minMilesMatches);
-        System.debug('MAX MILES MATCH: ' + maxMilesMatches);
-        System.debug('MIN AGE MATCH: ' + minAgeMatches);
-        System.debug('MAX AGE MATCH: ' + maxAgeMatches);
-    }
-
-    if (coverageMatches && rateClassMatches && expireTypeMatches &&
-        minMilesMatches && maxMilesMatches && minAgeMatches && maxAgeMatches) {
-
-        System.debug('***** RATE MATRIX ROW MATCHED *****');
-
-        Map<String, String> rowDataFieldsMap = new Map<String, String>();
-
-        rowDataFieldsMap.put('MaxAge RateCost', String.valueOf(rowData.get('MaxAge')));
-        rowDataFieldsMap.put('MaxMiles RateCost', String.valueOf(rowData.get('MaxMiles')));
-        rowDataFieldsMap.put('BaseReserve RateCost', String.valueOf(rowData.get('BaseReserve')));
-        rowDataFieldsMap.put('RateCode RateCost', String.valueOf(rowData.get('RateCode')));
-        rowDataFieldsMap.put('Commission RateCost', String.valueOf(rowData.get('Commission')));
-        rowDataFieldsMap.put('PremiumTax RateCost', String.valueOf(rowData.get('PremiumTax')));
-        rowDataFieldsMap.put('ExpiryType RateCost', String.valueOf(rowInputData.get('ExpireType')));
-        rowDataFieldsMap.put('TermMonths RateCost', String.valueOf(rowInputData.get('TermMonths')));
-        rowDataFieldsMap.put('TermMiles RateCost', String.valueOf(rowInputData.get('TermMiles')));
-        rowDataFieldsMap.put('Deductible RateCost', String.valueOf(rowInputData.get('Deductible')));
-        rowDataFieldsMap.put('RateClass RateCost', String.valueOf(rowInputData.get('RateClass')));
-
-        System.debug('ROW DATA FIELDS MAP LIST SIZE: ' + rowDataFieldsMapList.size());
-
-        rowDataFieldsMapList.add(rowDataFieldsMap);
-
-        System.debug('ROW DATA FIELDS MAP LIST SIZE: ' + rowDataFieldsMapList.size());
-    }
-}
-
-    }
-}
-
-
-                    //populating response map
-                    if(dealerCodeDetailsMap.containsKey(uniqueName)) {
-                        for(String dealerCodeId : dealerCodeDetailsMap.get(uniqueName)) {
-                            responseMapList.put(dealerCodeId, rowDataFieldsMapList);
-                        }
-                    }
+                Map<String, String> dealerData = responseMap.get(dealerCode);
+                String expectedRc = safeString(dealerData.get('class')).trim().toLowerCase();
+                String expectedCov = safeString(dealerData.get('CoverageLevel')).trim().toLowerCase();
+                if (String.isNotBlank(expectedRc)) {
+                    versionIdToRateClasses.get(vId).add(expectedRc);
+                }
+                if (String.isNotBlank(expectedCov)) {
+                    versionIdToCoverages.get(vId).add(expectedCov);
                 }
             }
         }
-    
+
+        if (versionIdToDealerCodes.isEmpty()) {
+            return;
+        }
+
+        // Stream CalculationMatrixRow records without eagerly parsing JSON for non-matching rows
+        // to avoid Apex CPU and heap limits on large Auto rate matrices.
+        for (CalculationMatrixRow matrixRecord : [
+            SELECT InputData, OutputData, CalculationMatrixVersionId
+            FROM CalculationMatrixRow
+            WHERE CalculationMatrixVersionId IN :versionIdToDealerCodes.keySet()
+        ]) {
+            String rawInput = matrixRecord.InputData;
+            String rawOutput = matrixRecord.OutputData;
+            if (String.isBlank(rawInput) || String.isBlank(rawOutput)) {
+                continue;
+            }
+
+            Id vId = matrixRecord.CalculationMatrixVersionId;
+            String inputLower = rawInput.toLowerCase();
+
+            if (!matchesAnyToken(inputLower, normalizedExpireTypes, true)) {
+                continue;
+            }
+
+            Set<String> expectedClasses = versionIdToRateClasses.get(vId);
+            if (!expectedClasses.isEmpty() && !matchesAnyRateClassToken(inputLower, expectedClasses)) {
+                continue;
+            }
+
+            Set<String> expectedCovs = versionIdToCoverages.get(vId);
+            if (!expectedCovs.isEmpty() && !matchesAnyToken(inputLower, expectedCovs, true)) {
+                continue;
+            }
+
+            Map<String, Object> rowInputData = (Map<String, Object>) JSON.deserializeUntyped(rawInput);
+            if (rowInputData == null) {
+                continue;
+            }
+
+            String rowExpireType = safeString(rowInputData.get('ExpireType')).trim().toLowerCase();
+            if (!normalizedExpireTypes.contains(rowExpireType)) {
+                continue;
+            }
+
+            Decimal rowMinMiles = parseDecimalNullable(rowInputData.get('MinMiles'));
+            Decimal rowMinAge = parseDecimalNullable(rowInputData.get('MinAge'));
+            if (
+                rowMinMiles == null || rowMinAge == null ||
+                minMilesDecimal < rowMinMiles || yearDiffDecimal < rowMinAge
+            ) {
+                continue;
+            }
+
+            String rowCoverage = safeString(rowInputData.get('CoverageName')).trim();
+            String rowRateClass = safeString(rowInputData.get('RateClass')).trim();
+
+            List<String> matchingDealers = new List<String>();
+            for (String dealerCode : versionIdToDealerCodes.get(vId)) {
+                Map<String, String> dealerData = responseMap.get(dealerCode);
+                String expectedCoverage = safeString(dealerData.get('CoverageLevel')).trim();
+                String expectedRateClass = safeString(dealerData.get('class')).trim();
+                if (expectedCoverage.equalsIgnoreCase(rowCoverage) && expectedRateClass.equalsIgnoreCase(rowRateClass)) {
+                    matchingDealers.add(dealerCode);
+                }
+            }
+
+            if (matchingDealers.isEmpty()) {
+                continue;
+            }
+
+            Map<String, Object> rowData = (Map<String, Object>) JSON.deserializeUntyped(rawOutput);
+            if (rowData == null) {
+                continue;
+            }
+
+            Decimal rowMaxMiles = parseDecimalNullable(rowData.get('MaxMiles'));
+            Decimal rowMaxAge = parseDecimalNullable(rowData.get('MaxAge'));
+            if (
+                rowMaxMiles == null || rowMaxAge == null ||
+                minMilesDecimal > rowMaxMiles || yearDiffDecimal > rowMaxAge
+            ) {
+                continue;
+            }
+
+            Map<String, String> rowDataFieldsMap = new Map<String, String>();
+            rowDataFieldsMap.put('MaxAge RateCost', String.valueOf(rowData.get('MaxAge')));
+            rowDataFieldsMap.put('MaxMiles RateCost', String.valueOf(rowData.get('MaxMiles')));
+            rowDataFieldsMap.put('BaseReserve RateCost', safeString(rowData.get('BaseReserve')));
+            rowDataFieldsMap.put('BasePrice RateCost', safeString(rowData.get('BasePrice')));
+            rowDataFieldsMap.put('RateCode RateCost', safeString(rowData.get('RateCode')));
+            rowDataFieldsMap.put('Commission RateCost', safeString(rowData.get('Commission')));
+            rowDataFieldsMap.put('PremiumTax RateCost', safeString(rowData.get('PremiumTax')));
+            rowDataFieldsMap.put('ExpiryType RateCost', safeString(rowInputData.get('ExpireType')));
+            rowDataFieldsMap.put('TermMonths RateCost', safeString(rowInputData.get('TermMonths')));
+            rowDataFieldsMap.put('TermMiles RateCost', safeString(rowInputData.get('TermMiles')));
+            rowDataFieldsMap.put('Deductible RateCost', safeString(rowInputData.get('Deductible')));
+            rowDataFieldsMap.put('RateClass RateCost', safeString(rowInputData.get('RateClass')));
+
+            for (String dealerCode : matchingDealers) {
+                responseMapList.get(dealerCode).add(rowDataFieldsMap.clone());
+            }
+        }
     }
-    
+
+    private static Boolean matchesAnyToken(String inputLower, Set<String> tokensLower, Boolean requireQuotes) {
+        for (String tok : tokensLower) {
+            String pattern = requireQuotes ? ('"' + tok + '"') : tok;
+            if (inputLower.contains(pattern)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Boolean matchesAnyRateClassToken(String inputLower, Set<String> rateClassesLower) {
+        for (String rc : rateClassesLower) {
+            if (
+                inputLower.contains('"' + rc + '"') ||
+                inputLower.contains(': ' + rc + ',') ||
+                inputLower.contains(': ' + rc + '\n') ||
+                inputLower.contains(':' + rc + ',') ||
+                inputLower.contains(':' + rc + '}')
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
-     * queries surcharge set guide DM and populates responseMap
+     * Queries surcharge set DM and populates Surcharges and SurchargeCost per dealer program.
      */
     public static Void surchargeSetLookup() {
-        Map<String, String> dealerCodeDetailsMap = new Map<String, String>();
-        Map<String, List<String>> concatinatedDetailsMap = new Map<String, List<String>>();
-        for(String key : responseMapList.keySet()) {
-            String surchargeSet = responseMap.get(key).get('SurchargeSets');
-            String coverageLevel = responseMap.get(key).get('CoverageLevel');
-            String matrixName = fetchMetadatabyTableName(surchargeSet, coverageLevel).Decision_Matrix_Name__c;
-            matrixName = matrixName == null ? '' : matrixName;
-            
-            //populates map that stores matrix name for each row on dealer code lookup along with dealer code id as value
-            dealerCodeDetailsMap.put(matrixName, key);
-            String minMiles = vehicleMap.get('Vehicle_Mileage_at_Contract_Inception');
-            Decimal minMilesDecimal = minMiles.contains('.') ? Decimal.valueOf(minMiles) : Decimal.valueOf(minMiles + '.0');
-            Integer makeYear = Integer.valueOf(vehicleMap.get('MakeYear'));
-            String yearDiff = String.valueOf(System.today().year() - makeYear) + '.0';
-            
-            //creates a key that will be used to fetch the particular record from surcharge set DM
-            String concatinatedStr = coverageLevel + '#' + vehicleMap.get('Is Turbocharged?') + '#' + vehicleMap.get('Is Supercharged?') + '#' + vehicleMap.get('Fuel') + '#' + vehicleMap.get('Drivetrain') + '#' + minMilesDecimal + '#' + yearDiff;
-            if(concatinatedDetailsMap.containsKey(matrixName)) {
-                concatinatedDetailsMap.get(matrixName).add(concatinatedStr);
-            } else {
-                concatinatedDetailsMap.put(matrixName, new List<String>{concatinatedStr});
+        if (responseMapList.isEmpty()) {
+            return;
+        }
+
+        String minMilesStr = vehicleMap.get('Vehicle_Mileage_at_Contract_Inception');
+        String makeYearStr = vehicleMap.get('MakeYear');
+        if (String.isBlank(minMilesStr) || String.isBlank(makeYearStr)) {
+            return;
+        }
+
+        Decimal minMilesDecimal = Decimal.valueOf(minMilesStr.trim());
+        Integer makeYear = Integer.valueOf(makeYearStr.trim());
+        Decimal yearDiffDecimal = Decimal.valueOf(System.today().year() - makeYear);
+
+        Set<String> vehicleSurchargeFlags = new Set<String>();
+        for (String attrKey : new List<String>{ 'Is Turbocharged?', 'Is Supercharged?', 'Fuel', 'Drivetrain' }) {
+            String attrVal = vehicleMap.get(attrKey);
+            if (String.isNotBlank(attrVal)) {
+                vehicleSurchargeFlags.add(attrVal.trim().toLowerCase());
             }
         }
-        
-        if(!dealerCodeDetailsMap.isEmpty()) {
-            Map<String, String> versionIdtoMatrixName = new Map<String, String>();
-            //queries the rate set DM for each rate set in dealer code lookup row
-            List<CalculationMatrix> matrixRecordList = new List<CalculationMatrix>();
-            for (CalculationMatrix matrixRecord : [
-    SELECT Id, UniqueName,
-        (SELECT Id
-         FROM CalculationMatrixVersions
-         WHERE IsEnabled = TRUE
-         AND EndDateTime = NULL
-         LIMIT 1)
-    FROM CalculationMatrix
-    WHERE UniqueName IN :dealerCodeDetailsMap.keySet()
-]) {
-    if (matrixRecord.CalculationMatrixVersions.isEmpty()) {
-        throw new QuoteConfigurationException(
-            'Surcharge Set Decision Matrix ' + matrixRecord.UniqueName +
-            ' does not have an active version.'
-        );
-    }
 
-    versionIdtoMatrixName.put(
-        matrixRecord.CalculationMatrixVersions[0].Id,
-        matrixRecord.UniqueName
-    );
-}
-            Set<String> versionIds = versionIdtoMatrixName != null ? versionIdtoMatrixName.keySet() : null;
-            if (!versionIds.isEmpty()) {
-                //iterating over matrix version records
-                for(String versionId : versionIds) {
-                    Map<String, String> rowDataFieldsMap = new Map<String, String>();
-                    List<String> surcharges = new List<String>();
-                    Decimal surchargeCost = 0;
-                    String uniqueName = versionIdtoMatrixName.containsKey(versionId) ? versionIdtoMatrixName.get(versionId) : '';
-                    //fetching related matrix rows records
-           for(CalculationMatrixRow matrixRecord : [
-    SELECT Id, Name, InputData, OutputData, CalculationMatrixVersionId
-    FROM CalculationMatrixRow
-    WHERE CalculationMatrixVersionId = :versionId
-]) {
-    Map<String, Object> rowData =
-        (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.OutputData);
+        Map<String, List<String>> dealerCodeToCandidates = new Map<String, List<String>>();
+        Set<String> allCandidateMatrixNames = new Set<String>();
 
-    Map<String, Object> rowInputData =
-        (Map<String, Object>) JSON.deserializeUntyped(matrixRecord.InputData);
-                        //filtering records
-                        if(rowData != null && rowInputData != null) {
-                            List<String> concatinatedValues = concatinatedDetailsMap.containsKey(uniqueName) ? concatinatedDetailsMap.get(uniqueName)[0].split('#') : null;
-                            if(concatinatedValues != null && concatinatedValues[0] == String.valueOf(rowInputData.get('CoverageName')) &&
-                                Integer.valueOf(concatinatedValues[5]) >= Integer.valueOf(rowInputData.get('MinVehicleMiles')) && Integer.valueOf(concatinatedValues[5]) <= Integer.valueOf(rowData.get('MaxVehicleMiles')) &&
-                                Integer.valueOf(concatinatedValues[6]) >= Integer.valueOf(rowInputData.get('MinVehicleAge')) && Integer.valueOf(concatinatedValues[6]) <= Integer.valueOf(rowData.get('MaxVehicleAge')) &&
-                                (String.valueOf(rowInputData.get('SurchargeName')) == concatinatedValues[1] || String.valueOf(rowInputData.get('SurchargeName')) == concatinatedValues[2] ||
-                                String.valueOf(rowInputData.get('SurchargeName')) == concatinatedValues[3] || String.valueOf(rowInputData.get('SurchargeName')) == concatinatedValues[4])) {
-                                
-                                surchargeCost += Decimal.valueOf(String.valueOf(rowData.get('SurchargeCost')));
-                                surcharges.add(String.valueOf(rowInputData.get('SurchargeName')));
-                                
-                            }
-                        }
-                        //populating response map
-                        rowDataFieldsMap.put('Surcharges', String.join(surcharges,';'));
-                        rowDataFieldsMap.put('SurchargeCost', String.valueOf(surchargeCost));
-                        if(dealerCodeDetailsMap.containsKey(uniqueName)) {
-                            responseMap.get(dealerCodeDetailsMap.get(uniqueName)).putAll(rowDataFieldsMap);
-                        }
-                    }
+        for (String dealerCode : responseMapList.keySet()) {
+            Map<String, String> dealerData = responseMap.get(dealerCode);
+            if (dealerData == null) {
+                continue;
+            }
+
+            if (vehicleSurchargeFlags.isEmpty()) {
+                dealerData.put('Surcharges', '');
+                dealerData.put('SurchargeCost', '0');
+                continue;
+            }
+
+            String surchargeSet = dealerData.get('SurchargeSets');
+            if (String.isBlank(surchargeSet) || surchargeSet.trim().equalsIgnoreCase('N/A')) {
+                dealerData.put('Surcharges', '');
+                dealerData.put('SurchargeCost', '0');
+                continue;
+            }
+
+            String coverageLevel = dealerData.get('CoverageLevel');
+            List<String> candidates = resolveCandidateMatrixNames(surchargeSet, coverageLevel);
+            if (candidates.isEmpty()) {
+                dealerData.put('Surcharges', '');
+                dealerData.put('SurchargeCost', '0');
+                continue;
+            }
+
+            dealerCodeToCandidates.put(dealerCode, candidates);
+            allCandidateMatrixNames.addAll(candidates);
+        }
+
+        if (allCandidateMatrixNames.isEmpty() || vehicleSurchargeFlags.isEmpty()) {
+            return;
+        }
+
+        Map<String, CalculationMatrix> matrices = getActiveMatricesByUniqueName(allCandidateMatrixNames);
+        Map<String, String> activeMatrixToVersionId = new Map<String, String>();
+        for (String matrixName : matrices.keySet()) {
+            CalculationMatrix matrixRec = matrices.get(matrixName);
+            if (!matrixRec.CalculationMatrixVersions.isEmpty()) {
+                activeMatrixToVersionId.put(matrixName, matrixRec.CalculationMatrixVersions[0].Id);
+            }
+        }
+
+        Map<Id, List<String>> versionIdToDealerCodes = new Map<Id, List<String>>();
+        Map<String, List<String>> dealerSurcharges = new Map<String, List<String>>();
+        Map<String, Decimal> dealerSurchargeTotals = new Map<String, Decimal>();
+
+        for (String dealerCode : dealerCodeToCandidates.keySet()) {
+            String chosenVersionId;
+            for (String candidate : dealerCodeToCandidates.get(dealerCode)) {
+                if (activeMatrixToVersionId.containsKey(candidate)) {
+                    chosenVersionId = activeMatrixToVersionId.get(candidate);
+                    break;
                 }
             }
+            if (String.isNotBlank(chosenVersionId)) {
+                Id vId = Id.valueOf(chosenVersionId);
+                if (!versionIdToDealerCodes.containsKey(vId)) {
+                    versionIdToDealerCodes.put(vId, new List<String>());
+                }
+                versionIdToDealerCodes.get(vId).add(dealerCode);
+                dealerSurcharges.put(dealerCode, new List<String>());
+                dealerSurchargeTotals.put(dealerCode, 0);
+            }
+        }
+
+        if (versionIdToDealerCodes.isEmpty()) {
+            return;
+        }
+
+        for (CalculationMatrixRow matrixRecord : [
+            SELECT InputData, OutputData, CalculationMatrixVersionId
+            FROM CalculationMatrixRow
+            WHERE CalculationMatrixVersionId IN :versionIdToDealerCodes.keySet()
+        ]) {
+            String rawInput = matrixRecord.InputData;
+            String rawOutput = matrixRecord.OutputData;
+            if (String.isBlank(rawInput) || String.isBlank(rawOutput)) {
+                continue;
+            }
+
+            String inputLower = rawInput.toLowerCase();
+            if (!matchesAnyToken(inputLower, vehicleSurchargeFlags, true)) {
+                continue;
+            }
+
+            Map<String, Object> rowInputData = (Map<String, Object>) JSON.deserializeUntyped(rawInput);
+            if (rowInputData == null) {
+                continue;
+            }
+
+            String surchargeName = safeString(rowInputData.get('SurchargeName')).trim();
+            if (String.isBlank(surchargeName) || !vehicleSurchargeFlags.contains(surchargeName.toLowerCase())) {
+                continue;
+            }
+
+            Decimal minVehMiles = parseDecimalNullable(rowInputData.get('MinVehicleMiles'));
+            Decimal minVehAge = parseDecimalNullable(rowInputData.get('MinVehicleAge'));
+            if (
+                minVehMiles == null || minVehAge == null ||
+                minMilesDecimal < minVehMiles || yearDiffDecimal < minVehAge
+            ) {
+                continue;
+            }
+
+            String rowCoverage = safeString(rowInputData.get('CoverageName')).trim();
+            List<String> matchingDealers = new List<String>();
+            for (String dealerCode : versionIdToDealerCodes.get(matrixRecord.CalculationMatrixVersionId)) {
+                String expectedCoverage = safeString(responseMap.get(dealerCode).get('CoverageLevel')).trim();
+                if (expectedCoverage.equalsIgnoreCase(rowCoverage)) {
+                    matchingDealers.add(dealerCode);
+                }
+            }
+            if (matchingDealers.isEmpty()) {
+                continue;
+            }
+
+            Map<String, Object> rowData = (Map<String, Object>) JSON.deserializeUntyped(rawOutput);
+            if (rowData == null) {
+                continue;
+            }
+
+            Decimal maxVehMiles = parseDecimalNullable(rowData.get('MaxVehicleMiles'));
+            Decimal maxVehAge = parseDecimalNullable(rowData.get('MaxVehicleAge'));
+            if (
+                maxVehMiles == null || maxVehAge == null ||
+                minMilesDecimal > maxVehMiles || yearDiffDecimal > maxVehAge
+            ) {
+                continue;
+            }
+
+            Decimal rowSurchargeCost = parseDecimalOrZero(safeString(rowData.get('SurchargeCost')));
+            for (String dealerCode : matchingDealers) {
+                dealerSurchargeTotals.put(dealerCode, dealerSurchargeTotals.get(dealerCode) + rowSurchargeCost);
+                dealerSurcharges.get(dealerCode).add(surchargeName);
+            }
+        }
+
+        for (String dealerCode : dealerSurchargeTotals.keySet()) {
+            Map<String, String> dealerData = responseMap.get(dealerCode);
+            dealerData.put('Surcharges', String.join(dealerSurcharges.get(dealerCode), ';'));
+            dealerData.put('SurchargeCost', String.valueOf(dealerSurchargeTotals.get(dealerCode)));
         }
     }
-    
+
     /**
-     * queries coverage level DM and populates responseMap
+     * Queries coverage level DM and populates ValidationDays, ValidationMiles, and PurchaseType
+     * per dealer program in responseMap.
      */
     public static Void callCoverageLevelDM() {
-List<CalculationMatrix> coverageLevelRec = [
-    SELECT Id,
-        (SELECT Id
-         FROM CalculationMatrixVersions
-         WHERE IsEnabled = TRUE
-         AND EndDateTime = NULL
-         LIMIT 1)
-    FROM CalculationMatrix
-    WHERE UniqueName = :clientConfig.Auto_Coverage_Matrix__c
-];
+        if (responseMap.isEmpty()) {
+            return;
+        }
 
-if (coverageLevelRec.isEmpty() ||
-    coverageLevelRec[0].CalculationMatrixVersions.isEmpty()) {
-    throw new QuoteConfigurationException(
-        'Configured Auto Coverage Matrix or its active version was not found.'
-    );
-}
+        if (clientConfig == null) {
+            clientConfig = getAutoClientConfig(vehicleMap.get('Client'));
+            validateAutoClientConfig(clientConfig);
+        }
 
-// Instantiate HTTP request and response objects
-String responseBody = ContractUtility.fetchLookupTableRows(
-    coverageLevelRec[0].Id,
-    coverageLevelRec[0].CalculationMatrixVersions[0].Id
-);
-        
-        Map<String, String> columntoData = new Map<String, String>();
-        
-        //deserialize response
+        Map<String, CalculationMatrix> matrices = getActiveMatricesByUniqueName(
+            new Set<String>{ clientConfig.Auto_Coverage_Matrix__c }
+        );
+        CalculationMatrix coverageLevelRec = matrices.get(clientConfig.Auto_Coverage_Matrix__c);
+
+        if (coverageLevelRec == null || coverageLevelRec.CalculationMatrixVersions.isEmpty()) {
+            throw new QuoteConfigurationException(
+                'Configured Auto Coverage Matrix or its active version was not found.'
+            );
+        }
+
+        String responseBody = ContractUtility.fetchLookupTableRows(
+            coverageLevelRec.Id,
+            coverageLevelRec.CalculationMatrixVersions[0].Id
+        );
+
         Map<String, Object> jsonMap = (Map<String, Object>) JSON.deserializeUntyped(responseBody);
-        List<Object> rows = (List<Object>) jsonMap.get('rows');
-        if (rows != null && !rows.isEmpty()) {
-            Map<String, String> rowDataFieldsMap = new Map<String, String>();
-            for(String key : responseMapList.keySet()) {
-                String coverageLevel = responseMap.get(key).get('CoverageLevel');
-                String Product = responseMap.get(key).get('Product');
-                                                
-                for(Object data : rows) {
-                    Map<String, Object> row = (Map<String, Object>) data;
-                    Map<String, Object> rowData = (Map<String, Object>) row.get('rowData');
-                    
-                    //populate responseMap
-                    if(rowData != null) {
-                        if(String.valueOf(rowData.get('CoverageLevel')) == coverageLevel && String.valueOf(rowData.get('Product')) == Product) {
-                            columntoData.put('ValidationDays', String.valueOf(rowData.get('ValidationDays')));
-                            columntoData.put('ValidationMiles', String.valueOf(rowData.get('ValidationMiles')));
-                            columntoData.put('PurchaseType', String.valueOf(rowData.get('PurchaseType')));
-                            responseMap.get(key).putAll(columntoData);
-                        }
-                    }
+        List<Object> rows = jsonMap != null ? (List<Object>) jsonMap.get('rows') : null;
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+
+        Map<String, Map<String, String>> coverageRowsByKey = new Map<String, Map<String, String>>();
+        for (Object data : rows) {
+            Map<String, Object> row = (Map<String, Object>) data;
+            Map<String, Object> rowData = row != null ? (Map<String, Object>) row.get('rowData') : null;
+            if (rowData == null) {
+                continue;
+            }
+
+            if (rowData.containsKey('IsActive') && rowData.get('IsActive') != null) {
+                Object activeObj = rowData.get('IsActive');
+                if (!(Boolean.valueOf(activeObj) || String.valueOf(activeObj).trim().equalsIgnoreCase('true'))) {
+                    continue;
                 }
+            }
+
+            String prodCovKey = buildProductCoverageKey(
+                safeString(rowData.get('Product')),
+                safeString(rowData.get('CoverageLevel'))
+            );
+
+            Map<String, String> columntoData = new Map<String, String>();
+            columntoData.put('ValidationDays', safeString(rowData.get('ValidationDays')));
+            columntoData.put('ValidationMiles', safeString(rowData.get('ValidationMiles')));
+            columntoData.put('PurchaseType', safeString(rowData.get('PurchaseType')));
+            coverageRowsByKey.put(prodCovKey, columntoData);
+        }
+
+        for (String key : responseMap.keySet()) {
+            Map<String, String> dealerData = responseMap.get(key);
+            String prodCovKey = buildProductCoverageKey(dealerData.get('Product'), dealerData.get('CoverageLevel'));
+            if (coverageRowsByKey.containsKey(prodCovKey)) {
+                dealerData.putAll(coverageRowsByKey.get(prodCovKey));
             }
         }
     }
-    
+
     /**
-     * queries allocation code object and populates responseMap
+     * Queries allocation code records for the client and computes per-quote-row allocation amounts
+     * and Commission / Premium Tax flags.
      */
     public static void allocationCostLookup(String client) {
-        String originalState = vehicleMap.containsKey('Original_State') ? '\'' + vehicleMap.get('Original_State') + '\'' : 'Include All';
-        List<String> originalStateList = new List<String>{vehicleMap.containsKey('Original_State') ? vehicleMap.get('Original_State') : 'Include All'};
-        String optionsString = vehicleMap.containsKey('Option_1') && vehicleMap.get('Option_1')!=null ? vehicleMap.get('Option_1') : '';
-        Set<String> products = new Set<String>();
-        Set<String> coverageLevels = new Set<String>();
-        Set<String> options = new Set<String>();
-        if (optionsString != '') {
-            options = new Set<String>(optionsString.split(';'));
+        if (String.isBlank(client) || responseMap.isEmpty()) {
+            return;
         }
-        Set<String> carries = new Set<String>();
-        Map<String, String> concatinatedDetailsMap = new Map<String, String>();
-        String includeAll = 'Include All';
-        Date todayDate = System.today();
-        List<Account> clientRecord = new List<Account>([SELECT Id FROM Account WHERE Name =: client AND RecordType.DeveloperName = 'Selling_Agency' LIMIT 1]);
-        
-        //create filter variables
-        for(String key : responseMap.keySet()) {
-            String product, coverageLevel, carrier;
-            product = responseMap.get(key).containsKey('Product') ? responseMap.get(key).get('Product') : '';
-            coverageLevel = responseMap.get(key).containsKey('CoverageLevel') ? responseMap.get(key).get('CoverageLevel') : '';
-            carrier = responseMap.get(key).containsKey('Carrier') ? responseMap.get(key).get('Carrier') : '';
-            products.add(product);
-            coverageLevels.add(coverageLevel);
-            carries.add('\'' + carrier + '\'');
+
+        String normalizedClient = client.trim();
+        List<Account> clientAccounts = [
+            SELECT Id, RecordType.DeveloperName
+            FROM Account
+            WHERE Name = :normalizedClient
+            ORDER BY CreatedDate ASC
+        ];
+        if (clientAccounts.isEmpty()) {
+            return;
         }
-        
-        options.remove(null);
-        options.add(UtilityClass.INCLUDE_ALL);
-        String optionValues = '\'' + String.join(options, '\',\'') + '\''; // Convert to comma-separated string
-        
-        
-        if(!products.isEmpty() && !coverageLevels.isEmpty() && !carries.isEmpty() && !clientRecord.isEmpty()) {
-            //query allocation object record
-            client = '\'' + String.escapeSingleQuotes(client) + '\'';
-            String insCarrier = String.join(carries, ',');
-            if(!originalState.contains('Include All')) {
-                originalState += ',\'' + 'Include All' + '\'';
-                originalStateList.add('Include All');
+
+        Id clientAccountId = clientAccounts[0].Id;
+        for (Account acc : clientAccounts) {
+            if (acc.RecordType != null && acc.RecordType.DeveloperName == 'Selling_Agency') {
+                clientAccountId = acc.Id;
+                break;
             }
-            if(!insCarrier.contains('Include All')) {
-                insCarrier += ',\'' + 'Include All' + '\'';
-            }
-            String productVal = '\'' + String.join(new List<String>(products), '\',\'') + '\'';
-            String cvgLevel = '\'' + String.join(new List<String>(coverageLevels), '\',\'') + '\'';//String.join(coverageLevels, ',');
-            
-            String query = 'SELECT Id, Name, Client__c, Client__r.Name, Coverage_Level__c, Descriptor__c, Allocation_Amount__c, Product__c, Option__c, Term_Months__c, States__c, Insurance_Carrier__c ' +
-                       'FROM Allocation_Code__c ' +
-                       'WHERE Client__r.Name = ' + client + ' ' + 
-                       'AND Coverage_Level__c IN (' + cvgLevel + ') ' +
-                       'AND Product__c IN (' + productVal + ') ' +
-                       'AND States__c INCLUDES (' + originalState + ') ' + 
-                       'AND Insurance_Carrier__c INCLUDES (' + insCarrier + ') ' + 
-                       'AND Descriptor__c != \'Reserve\' ' +
-                       'AND Start_Date__c <= TODAY ' +
-                       'AND (End_Date__c = NULL OR End_Date__c >= TODAY) AND Descriptor__c <> NULL';
-            
-            List<Allocation_Code__c> allocationCodes = Database.query(query);
-            if(!allocationCodes.isEmpty()) {
-                for(String key : responseMap.keySet()) {
-                    String product, coverageLevel, carrier, termMonths;
-                    product = responseMap.get(key).containsKey('Product') ? responseMap.get(key).get('Product') : '';
-                    coverageLevel = responseMap.get(key).containsKey('CoverageLevel') ? responseMap.get(key).get('CoverageLevel') : '';
-                    carrier = responseMap.get(key).containsKey('Carrier') ? responseMap.get(key).get('Carrier') : '';
-                    termMonths = responseMap.get(key).containsKey('TermMonths RateCost') ? responseMap.get(key).get('TermMonths RateCost') : '';
-                    
-                    Decimal allocationAmount = 0;
-                    for(Allocation_Code__c code : allocationCodes) {
-                        if(code.Term_Months__c != null && code.Term_Months__c.equalsIgnoreCase('Include All') || termMonths == code.Term_Months__c) {
-                            if(code.Client__c == clientRecord[0].Id && code.Product__c == product && code.Coverage_Level__c == coverageLevel &&
-                                originalStateList.contains(code.States__c) && (code.Insurance_Carrier__c == carrier || code.Insurance_Carrier__c == 'Include All') && 
-                                ((optionValues != null && optionValues.contains(code.Option__c)) || code.Option__c.contains(UtilityClass.INCLUDE_ALL)) ){
-                                if(Pattern.matches('\\d+(\\.\\d+)?', code.Allocation_Amount__c) || code.Allocation_Amount__c.isNumeric()) {
-                                    if(!code.Descriptor__c.equalsIgnoreCase('Seller Commission') || !code.Descriptor__c.equalsIgnoreCase('Premium Tax')) {
-                                        allocationAmount += Decimal.valueOf(code.Allocation_Amount__c);
-                                    }
-                                } else {
-                                    if(code.Descriptor__c.equalsIgnoreCase('Seller Commission')) {
-                                        concatinatedDetailsMap.put('Commission', 'true');
-                                    }
-                                    if(code.Descriptor__c.equalsIgnoreCase('Premium Tax')) {
-                                        concatinatedDetailsMap.put('Premium Tax', 'true');
-                                    }
-                                }
-                            }
+        }
+
+        List<Allocation_Code__c> allocationCodes = [
+            SELECT Id, Name, Client__c, Coverage_Level__c, Descriptor__c,
+                   Allocation_Amount__c, Product__c, Option__c, Term_Months__c,
+                   States__c, Insurance_Carrier__c
+            FROM Allocation_Code__c
+            WHERE Client__c = :clientAccountId
+            AND Descriptor__c != 'Reserve'
+            AND Descriptor__c != NULL
+            AND Start_Date__c <= TODAY
+            AND (End_Date__c = NULL OR End_Date__c >= TODAY)
+        ];
+
+        if (allocationCodes.isEmpty()) {
+            return;
+        }
+
+        String originalState = safeString(vehicleMap.get('Original_State')).trim();
+
+        for (String key : responseMap.keySet()) {
+            Map<String, String> dealerData = responseMap.get(key);
+            String product = safeString(dealerData.get('Product')).trim();
+            String coverageLevel = safeString(dealerData.get('CoverageLevel')).trim();
+            String carrier = safeString(dealerData.get('Carrier')).trim();
+
+            List<Map<String, String>> rateRows = responseMapList.containsKey(key)
+                ? responseMapList.get(key)
+                : new List<Map<String, String>>{ dealerData };
+
+            for (Map<String, String> rateRow : rateRows) {
+                String termMonths = safeString(rateRow.get('TermMonths RateCost')).trim();
+                Decimal allocationAmount = 0;
+                Boolean applyCommission = false;
+                Boolean applyPremiumTax = false;
+
+                for (Allocation_Code__c code : allocationCodes) {
+                    if (
+                        !product.equalsIgnoreCase(safeString(code.Product__c).trim()) ||
+                        !coverageLevel.equalsIgnoreCase(safeString(code.Coverage_Level__c).trim())
+                    ) {
+                        continue;
+                    }
+
+                    String codeTerm = safeString(code.Term_Months__c).trim();
+                    Boolean termMatched =
+                        String.isBlank(codeTerm) ||
+                        codeTerm.equalsIgnoreCase(UtilityClass.INCLUDE_ALL) ||
+                        (String.isNotBlank(termMonths) && codeTerm.equalsIgnoreCase(termMonths));
+                    if (!termMatched) {
+                        continue;
+                    }
+
+                    if (!matchesMultiValueField(code.States__c, originalState)) {
+                        continue;
+                    }
+
+                    if (!matchesMultiValueField(code.Insurance_Carrier__c, carrier)) {
+                        continue;
+                    }
+
+                    String rawAmount = safeString(code.Allocation_Amount__c).trim();
+                    Decimal parsedAmount = parseAllocationAmount(rawAmount);
+
+                    if (parsedAmount != null) {
+                        allocationAmount += parsedAmount;
+                    } else {
+                        if (code.Descriptor__c.equalsIgnoreCase('Seller Commission')) {
+                            applyCommission = true;
+                        } else if (code.Descriptor__c.equalsIgnoreCase('Premium Tax')) {
+                            applyPremiumTax = true;
                         }
                     }
-                    concatinatedDetailsMap.put('Allocation Amount', String.valueOf(allocationAmount));
-                    responseMap.get(key).putAll(concatinatedDetailsMap);
+                }
+
+                rateRow.put('Allocation Amount', String.valueOf(allocationAmount));
+                if (applyCommission) {
+                    rateRow.put('Commission', 'true');
+                }
+                if (applyPremiumTax) {
+                    rateRow.put('Premium Tax', 'true');
                 }
             }
         }
     }
-    
+
+    private static Boolean matchesMultiValueField(String multiValue, String targetValue) {
+        if (String.isBlank(multiValue)) {
+            return true;
+        }
+        for (String token : multiValue.split('[;,]')) {
+            String trimmed = token.trim();
+            if (trimmed.equalsIgnoreCase(UtilityClass.INCLUDE_ALL)) {
+                return true;
+            }
+            if (String.isNotBlank(targetValue) && trimmed.equalsIgnoreCase(targetValue)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Decimal parseAllocationAmount(String rawAmount) {
+        if (String.isBlank(rawAmount)) {
+            return null;
+        }
+        String cleaned = rawAmount.replace('$', '').trim();
+        if (Pattern.matches('-?\\d+(\\.\\d+)?', cleaned)) {
+            return Decimal.valueOf(cleaned);
+        }
+        return null;
+    }
+
+    private static String buildProductCoverageKey(String product, String coverageLevel) {
+        return (product == null ? '' : product.trim().toLowerCase()) + '#' +
+            (coverageLevel == null ? '' : coverageLevel.trim().toLowerCase());
+    }
+
+    private static String safeString(Object val) {
+        return val == null ? '' : String.valueOf(val);
+    }
+
+    private static Decimal parseDecimalNullable(Object val) {
+        if (val == null) {
+            return null;
+        }
+        String strVal = String.valueOf(val).trim();
+        if (String.isBlank(strVal)) {
+            return null;
+        }
+        return Decimal.valueOf(strVal);
+    }
+
+    private static Decimal parseDecimalOrZero(String val) {
+        if (String.isBlank(val)) {
+            return 0;
+        }
+        return Decimal.valueOf(val.trim());
+    }
+
+    private static Integer parseIntegerOrDefault(String val, Integer defaultValue) {
+        if (String.isBlank(val)) {
+            return defaultValue;
+        }
+        return Integer.valueOf(val.trim());
+    }
+
     public class QuoteConfigurationException extends Exception {}
 
-    //class that parses request body
+    // class that parses request body
     public class EnduranceRequest {
         public String VIN;
         public Integer Vehicle_Mileage_at_Contract_Inception;
         public String Original_State;
-        public String Option_1;
         public String Client;
         public String UpToorAddOn;
     }
-    
-    //class that generates success response
+
+    // class that generates success response
     public class ResponseGenerator {
         public Integer status;
         public String error;
         public Payload payload;
         public Quote[] quotes;
     }
-    
-    //part of success response
+
+    // part of success response
     public class Payload {
         public String VIN;
         public Integer Vehicle_Mileage_at_Contract_Inception;
         public String Original_State;
-        public String Option_1;
         public String Client;
-        public String UpToorAddOn;
     }
-    
-    //part of success response
+
+    // part of success response
     public class Quote {
         public String Dealer_Program_Id;
         public String Product;
@@ -1262,26 +1584,24 @@ String responseBody = ContractUtility.fetchLookupTableRows(
         public String Surcharges;
         public String Rate_Class;
     }
-    
-    //class that generates error response
+
+    // class that generates error response
     public class ErrorResponseGenerator {
         public Integer status;
         public String error;
         public ErrorPayload payload;
         public Errorquotes[] quotes;
     }
-    
-    //part of error response
+
+    // part of error response
     public class ErrorPayload {
         public String VIN;
         public Object Vehicle_Mileage_at_Contract_Inception;
         public String Original_State;
-        public String Option_1;
         public String Client;
-        public String UpToorAddOn;
     }
-    
-    //part of error response
+
+    // part of error response
     public class Errorquotes {
     }
 }

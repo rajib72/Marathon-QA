@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loss_Category_lu__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>A lookup to the Loss Category to which the limit applies. This filed should be blank if Loss Component &lt;&gt; blank, and vice versa.</description>
+    <label>Loss Category</label>
+    <referenceTo>Loss_Category__c</referenceTo>
+    <relationshipLabel>Coverage Level Details</relationshipLabel>
+    <relationshipName>Coverage_Level_Details</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

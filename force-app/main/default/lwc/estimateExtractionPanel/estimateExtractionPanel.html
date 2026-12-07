@@ -1,0 +1,226 @@
+<template>
+    <template lwc:if={hasExtractions}>
+        <div class="slds-p-horizontal_medium slds-p-bottom_small">
+            <h3 class="slds-text-title_caps slds-m-bottom_x-small">Estimates read by Claude</h3>
+            <ul class="slds-has-dividers_bottom-space">
+                <template for:each={extractions} for:item="ex">
+                    <li key={ex.id} class="slds-item">
+                        <div class="slds-grid slds-grid_vertical-align-center slds-wrap">
+                            <div class="slds-col slds-grow slds-p-right_small">
+                                <p class="slds-truncate" title={ex.fileName}>
+                                    <lightning-icon icon-name="doctype:pdf" size="x-small"
+                                                    class="slds-m-right_x-small"></lightning-icon>
+                                    {ex.fileName}
+                                </p>
+                                <p class="slds-text-body_small slds-text-color_weak">
+                                    <span class="slds-m-right_x-small">{ex.statusLabel}</span>
+                                    <template lwc:if={ex.isQueued}>
+                                        <span class="slds-is-relative reading-spinner">
+                                            <lightning-spinner size="x-small" variant="brand"
+                                                               alternative-text="Reading"></lightning-spinner>
+                                        </span>
+                                    </template>
+                                    {ex.summary}
+                                </p>
+                                <template lwc:if={ex.isFailed}>
+                                    <p class="slds-text-body_small slds-text-color_error">{ex.errorMessage}</p>
+                                </template>
+                            </div>
+                            <div class="slds-col slds-no-flex">
+                                <template lwc:if={ex.isReady}>
+                                    <lightning-button variant="brand" label="Review" data-id={ex.id}
+                                                      onclick={openReview}></lightning-button>
+                                </template>
+                                <template lwc:if={ex.canDismiss}>
+                                    <lightning-button class="slds-m-left_x-small" label="Dismiss" data-id={ex.id}
+                                                      onclick={dismiss}></lightning-button>
+                                </template>
+                            </div>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+
+    <!-- Review modal -->
+    <template lwc:if={isReviewing}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="review-heading"
+                 class="slds-modal slds-fade-in-open slds-modal_large review-modal">
+            <div class="slds-modal__container">
+                <div class="slds-modal__header">
+                    <h2 id="review-heading" class="slds-modal__title slds-hyphenate">{reviewTitle}</h2>
+                    <p class="slds-m-top_x-small slds-text-body_small">
+                        {documentKindLabel} · {result.shopName}
+                        <template lwc:if={result.estimateNumber}> · #{result.estimateNumber}</template>
+                        <template lwc:if={result.estimateDate}> · {result.estimateDate}</template>
+                        <template lwc:if={result.mileage}> · Mileage {result.mileage}</template>
+                        <template lwc:if={result.coverageLevelName}> · Coverage level: {result.coverageLevelName}</template>
+                    </p>
+                    <p class="slds-text-body_small">
+                        <span class={totalsClass}>{totalsText}</span>
+                    </p>
+                </div>
+
+                <div class="slds-modal__content slds-p-around_medium slds-is-relative">
+                    <template lwc:if={isCreating}>
+                        <lightning-spinner alternative-text="Creating Claim Items" size="small"></lightning-spinner>
+                    </template>
+
+                    <template lwc:if={hasWarnings}>
+                        <div class="slds-notify slds-notify_alert slds-theme_warning slds-m-bottom_small" role="alert">
+                            <ul class="slds-list_dotted slds-text-align_left">
+                                <template for:each={result.warnings} for:item="w">
+                                    <li key={w}>{w}</li>
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
+                    <template lwc:if={hasIgnored}>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                            Not read (other documents in the file):
+                            <template for:each={result.ignoredContent} for:item="i">
+                                <span key={i} class="slds-m-right_x-small">{i};</span>
+                            </template>
+                        </p>
+                    </template>
+
+                    <table class="slds-table slds-table_fixed-layout slds-table_bordered review-table">
+                        <colgroup>
+                            <col class="col-check" />
+                            <col class="col-type" />
+                            <col />
+                            <col class="col-part" />
+                            <col class="col-qty" />
+                            <col class="col-money" />
+                            <col class="col-money" />
+                            <col class="col-cov" />
+                        </colgroup>
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col"><span class="slds-assistive-text">Include</span></th>
+                                <th scope="col"><div class="slds-truncate" title="Type">Type</div></th>
+                                <th scope="col"><div class="slds-truncate" title="Description">Description</div></th>
+                                <th scope="col"><div class="slds-truncate" title="Part #">Part #</div></th>
+                                <th scope="col"><div class="slds-truncate" title="Qty / Hrs">Qty / Hrs</div></th>
+                                <th scope="col"><div class="slds-truncate" title="Unit Price">Unit Price</div></th>
+                                <th scope="col"><div class="slds-truncate" title="Total">Total</div></th>
+                                <th scope="col"><div class="slds-truncate" title="Coverage (Loss Description)">Coverage</div></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={viewJobs} for:item="job">
+                                <tr key={job.key} class="job-row">
+                                    <td colspan="8">
+                                        <div class="slds-grid slds-grid_vertical-align-center">
+                                            <span class="job-label">Job #</span>
+                                            <lightning-input type="number" label="Job number" variant="label-hidden"
+                                                             class="job-number" min="1" max="10" step="1"
+                                                             value={job.jobNumber} data-job={job.key}
+                                                             onchange={handleJobNumber}></lightning-input>
+                                            <span class="job-title slds-truncate" title={job.title}>{job.title}</span>
+                                            <span class="job-subtotal">{job.subtotalText}</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <template for:each={job.lines} for:item="l">
+                                    <tr key={l.key} class={l.rowClass}>
+                                        <td>
+                                            <lightning-input type="checkbox" label="Include" variant="label-hidden"
+                                                             data-key={l.key} checked={l.include}
+                                                             onchange={handleInclude}></lightning-input>
+                                        </td>
+                                        <td>
+                                            <lightning-combobox label="Type" variant="label-hidden" options={typeOptions}
+                                                                value={l.detailType} data-key={l.key} data-field="detailType"
+                                                                onchange={handleField}></lightning-combobox>
+                                        </td>
+                                        <td>
+                                            <lightning-input label="Description" variant="label-hidden" value={l.description}
+                                                             max-length="255" data-key={l.key} data-field="description"
+                                                             onchange={handleField}></lightning-input>
+                                            <template lwc:if={l.notes}>
+                                                <p class="line-note" title={l.notes}>{l.notes}</p>
+                                            </template>
+                                        </td>
+                                        <td>
+                                            <lightning-input label="Part #" variant="label-hidden" value={l.partNumber}
+                                                             data-key={l.key} data-field="partNumber"
+                                                             onchange={handleField}></lightning-input>
+                                        </td>
+                                        <td>
+                                            <lightning-input type="number" label="Quantity" variant="label-hidden" step="0.01"
+                                                             value={l.quantity} data-key={l.key} data-field="quantity"
+                                                             onchange={handleField}></lightning-input>
+                                        </td>
+                                        <td>
+                                            <lightning-input type="number" label="Unit price" variant="label-hidden"
+                                                             formatter="currency" step="0.01" value={l.unitPrice}
+                                                             data-key={l.key} data-field="unitPrice"
+                                                             onchange={handleField}></lightning-input>
+                                        </td>
+                                        <td>
+                                            <lightning-input type="number" label="Total" variant="label-hidden"
+                                                             formatter="currency" step="0.01" value={l.lineTotal}
+                                                             data-key={l.key} data-field="lineTotal"
+                                                             onchange={handleField}></lightning-input>
+                                        </td>
+                                        <td>
+                                            <div class="slds-grid slds-grid_vertical-align-center slds-wrap">
+                                                <span class={l.coverageClass}>{l.coverageStatus}</span>
+                                                <template lwc:if={l.lowConfidence}>
+                                                    <span class="slds-badge slds-m-left_xx-small">Low confidence</span>
+                                                </template>
+                                                <template lwc:if={l.overMax}>
+                                                    <span class="slds-badge slds-theme_warning slds-m-left_xx-small">Over max</span>
+                                                </template>
+                                                <lightning-button variant="base" class="slds-m-left_x-small"
+                                                                  label={l.coverageLinkLabel} data-key={l.key}
+                                                                  onclick={toggleCoverageEdit}></lightning-button>
+                                            </div>
+                                            <p class="coverage-label" title={l.componentText}>{l.componentText}
+                                                <template lwc:if={l.maxText}>
+                                                    <span class="slds-text-color_weak"> · {l.maxText}</span>
+                                                </template>
+                                            </p>
+                                            <template lwc:if={l.isEditingCoverage}>
+                                                <lightning-record-picker
+                                                    class="slds-m-top_xx-small"
+                                                    label="Change coverage level detail"
+                                                    variant="label-hidden"
+                                                    placeholder="Search coverage…"
+                                                    object-api-name="Coverage_Level_Detail__c"
+                                                    filter={coverageFilter}
+                                                    value={l.coverageLevelDetailId}
+                                                    data-key={l.key}
+                                                    onchange={handleComponentChange}>
+                                                </lightning-record-picker>
+                                            </template>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="slds-modal__footer slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                    <p class="slds-text-body_small slds-text-align_left">
+                        {selectedCount} selected · {selectedTotal}
+                        <template lwc:if={selectedUncovered}>
+                            <span class="slds-text-color_error"> · {selectedUncovered} not covered or unmatched</span>
+                        </template>
+                    </p>
+                    <div>
+                        <lightning-button label="Cancel" onclick={closeReview}></lightning-button>
+                        <lightning-button class="slds-m-left_x-small" label="Dismiss estimate"
+                                          data-id={reviewing.id} onclick={dismiss}></lightning-button>
+                        <lightning-button class="slds-m-left_x-small" variant="brand" label={createLabel}
+                                          disabled={createDisabled} onclick={createItems}></lightning-button>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+</template>

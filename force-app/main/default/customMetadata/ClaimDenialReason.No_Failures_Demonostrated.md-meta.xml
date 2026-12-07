@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>No Failures Demonostrated</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">MECHANICAL BREAKDOWN or BREAKDOWN: means a breakage or total failure of a COVERED PART necessitated by an
+operational or structural failure due to a defect in materials or workmanship. BREAKDOWN does not provide for damage
+resulting from the failure of an excluded part(s) or the lack of proper maintenance services. Minor loss of fluid or seepage is
+considered normal and is not considered a MECHANICAL BREAKDOWN. A BREAKDOWN does not include gradual
+reduction in operating performance due to normal wear and tear.</value>
+    </values>
+</CustomMetadata>

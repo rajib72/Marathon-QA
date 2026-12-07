@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Requires_Real_Time_Pricing</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Active__c,
+    NOT(Supports_Real_Time_Pricing__c)
+)</errorConditionFormula>
+    <errorMessage>A vendor cannot be activated for Vendor Pricing unless real-time pricing capability is enabled.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Value_Mapping_Requires_Group</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(
+        Transformation_Strategy__c,
+        &quot;VALUE_MAPPING&quot;
+    ),
+    ISBLANK(Value_Mapping_Group__c)
+)</errorConditionFormula>
+    <errorMessage>Enter a Value Mapping Group when using the Value Mapping transformation.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Claim_Items_Created__c</fullName>
+    <description>How many Claim Items the adjuster created from this estimate.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>How many Claim Items the adjuster created from this estimate.</inlineHelpText>
+    <label>Claim Items Created</label>
+    <precision>9</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

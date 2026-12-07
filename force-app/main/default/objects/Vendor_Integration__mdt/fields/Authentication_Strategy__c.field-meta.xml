@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Authentication_Strategy__c</fullName>
+    <description>Selects the reusable authentication process required by the vendor.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Authentication Strategy</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PENDING_CONFIGURATION</fullName>
+                <default>true</default>
+                <label>Pending Configuration</label>
+            </value>
+            <value>
+                <fullName>NAMED_CREDENTIAL</fullName>
+                <default>false</default>
+                <label>Named Credential Managed</label>
+            </value>
+            <value>
+                <fullName>TOKEN_ENDPOINT</fullName>
+                <default>false</default>
+                <label>Token Endpoint</label>
+            </value>
+            <value>
+                <fullName>OAUTH</fullName>
+                <default>false</default>
+                <label>OAuth</label>
+            </value>
+            <value>
+                <fullName>API_KEY_HEADER</fullName>
+                <default>false</default>
+                <label>API Key Header</label>
+            </value>
+            <value>
+                <fullName>BASIC_AUTH</fullName>
+                <default>false</default>
+                <label>Basic Authentication</label>
+            </value>
+            <value>
+                <fullName>NO_AUTHENTICATION</fullName>
+                <default>false</default>
+                <label>No Authentication</label>
+            </value>
+            <value>
+                <fullName>TOKEN_WITH_REFRESH</fullName>
+                <default>false</default>
+                <label>Vendor Token with Refresh</label>
+            </value>
+            <value>
+                <fullName>TOKEN</fullName>
+                <default>false</default>
+                <label>Acquisition-only token strategy</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

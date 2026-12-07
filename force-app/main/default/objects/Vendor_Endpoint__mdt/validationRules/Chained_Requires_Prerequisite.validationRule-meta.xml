@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Chained_Requires_Prerequisite</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(
+        Execution_Mode__c,
+        &quot;CHAINED&quot;
+    ),
+    ISBLANK(Prerequisite_Endpoint_Code__c)
+)</errorConditionFormula>
+    <errorMessage>A chained endpoint must specify a Prerequisite Endpoint Code.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Report_Type__c</fullName>
+    <description>The type of report being requested</description>
+    <label>Report Type</label>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Rate Implementation Builder</fullName>
+                <default>false</default>
+                <label>Rate Implementation Builder</label>
+            </value>
+            <value>
+                <fullName>Contract Detail Listing - NonCommVehicle</fullName>
+                <default>false</default>
+                <label>Contract Detail Listing - NonCommVehicle</label>
+            </value>
+            <value>
+                <fullName>Contract Detail Listing - Residential</fullName>
+                <default>false</default>
+                <label>Contract Detail Listing - Residential</label>
+            </value>
+            <value>
+                <fullName>Claim Detail Listing - NonCommVehicle</fullName>
+                <default>false</default>
+                <label>Claim Detail Listing - NonCommVehicle</label>
+            </value>
+            <value>
+                <fullName>Claim Detail Listing - Residential</fullName>
+                <default>false</default>
+                <label>Claim Detail Listing - Residential</label>
+            </value>
+            <value>
+                <fullName>CancelLog - NonCommVehicle</fullName>
+                <default>false</default>
+                <label>CancelLog - NonCommVehicle</label>
+            </value>
+            <value>
+                <fullName>CancelLog - Residential</fullName>
+                <default>false</default>
+                <label>CancelLog - Residential</label>
+            </value>
+            <value>
+                <fullName>Reserve Loss Ratio By Dealer</fullName>
+                <default>false</default>
+                <label>Reserve Loss Ratio By Dealer</label>
+            </value>
+            <value>
+                <fullName>Reserve Loss Ratio By Non Commercial Vehicle Info</fullName>
+                <default>false</default>
+                <label>Reserve Loss Ratio By Non Commercial Vehicle Info</label>
+            </value>
+            <value>
+                <fullName>Reserve Loss Ratio By Residential Info</fullName>
+                <default>false</default>
+                <label>Reserve Loss Ratio By Residential Info</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

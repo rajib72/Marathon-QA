@@ -351,10 +351,10 @@ public without sharing class ClaimItemNotificationHandler {
         }
 
         for (
-            Customer_Notification_Outbox__c outboxRecord :
+            Notification_Outbox__c outboxRecord :
             [
                 SELECT Claim__c
-                FROM Customer_Notification_Outbox__c
+                FROM Notification_Outbox__c
                 WHERE
                     Claim__c IN :claimIds
                     AND Event_Code__c =

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Squish_VIN__c</fullName>
+    <description>The parent VIN detail record for this VIN Class</description>
+    <label>Squish VIN</label>
+    <referenceTo>VIN_Detail__c</referenceTo>
+    <relationshipLabel>VIN Classes</relationshipLabel>
+    <relationshipName>VIN_Classes</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <trackTrending>false</trackTrending>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

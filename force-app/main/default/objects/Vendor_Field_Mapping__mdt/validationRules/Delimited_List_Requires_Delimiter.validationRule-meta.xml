@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Delimited_List_Requires_Delimiter</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(
+        Transformation_Strategy__c,
+        &quot;DELIMITED_LIST&quot;
+    ),
+    ISBLANK(List_Delimiter__c)
+)</errorConditionFormula>
+    <errorMessage>Enter a List Delimiter when using the Delimited List transformation.</errorMessage>
+</ValidationRule>

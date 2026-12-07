@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Queue xmlns="http://soap.sforce.com/2006/04/metadata">
+    <doesIncludeBosses>true</doesIncludeBosses>
     <doesSendEmailToMembers>true</doesSendEmailToMembers>
     <name>Claims Management</name>
+    <queueMembers>
+        <users>
+            <user>adjusterclaimsmanager@yopmail.com</user>
+            <user>acaniglia@marathongroup.com</user>
+            <user>rajibs@dccglobal.in.marathonqa</user>
+        </users>
+    </queueMembers>
     <queueSobject>
         <sobjectType>Claim</sobjectType>
     </queueSobject>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ContractTypeHome</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+ISPICKVAL(Contract_Type__c , &apos;Home&apos;),
+OR(
+ISBLANK(Client__c),
+ISBLANK(TEXT(Coverage_Level__c))
+)
+)</errorConditionFormula>
+    <errorMessage>Client and Coverage Level are required for “Home Warranty” Allocation Codes.</errorMessage>
+</ValidationRule>

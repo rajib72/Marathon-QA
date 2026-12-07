@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Default_Request_Builder__c</fullName>
+    <description>Selects the default reusable strategy used to construct vendor request payloads.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Default Request Builder</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PENDING_CONFIGURATION</fullName>
+                <default>true</default>
+                <label>Pending Configuration</label>
+            </value>
+            <value>
+                <fullName>NONE</fullName>
+                <default>false</default>
+                <label>No Request Body</label>
+            </value>
+            <value>
+                <fullName>FLAT_JSON</fullName>
+                <default>false</default>
+                <label>Flat JSON</label>
+            </value>
+            <value>
+                <fullName>NESTED_JSON</fullName>
+                <default>false</default>
+                <label>Nested JSON</label>
+            </value>
+            <value>
+                <fullName>FORM_URLENCODED</fullName>
+                <default>false</default>
+                <label>Form URL Encoded</label>
+            </value>
+            <value>
+                <fullName>XML</fullName>
+                <default>false</default>
+                <label>XML</label>
+            </value>
+            <value>
+                <fullName>CUSTOM_STRATEGY</fullName>
+                <default>false</default>
+                <label>Approved Custom Strategy</label>
+            </value>
+            <value>
+                <fullName>QUERY_PARAMETERS</fullName>
+                <default>false</default>
+                <label>QUERY PARAMETERS</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

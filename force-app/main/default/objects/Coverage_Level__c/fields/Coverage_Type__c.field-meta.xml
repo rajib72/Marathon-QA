@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coverage_Type__c</fullName>
+    <description>Indicates the coverage type for the Coverage Level. Set by System Admins</description>
+    <label>Coverage Type</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Exclusionary</fullName>
+                <default>false</default>
+                <label>Exclusionary</label>
+            </value>
+            <value>
+                <fullName>Named Parts</fullName>
+                <default>false</default>
+                <label>Named Parts</label>
+            </value>
+            <value>
+                <fullName>Powertrain Plus</fullName>
+                <default>false</default>
+                <label>Powertrain Plus</label>
+            </value>
+            <value>
+                <fullName>Powertrain</fullName>
+                <default>false</default>
+                <label>Powertrain</label>
+            </value>
+            <value>
+                <fullName>Factory Wrap</fullName>
+                <default>false</default>
+                <label>Factory Wrap</label>
+            </value>
+            <value>
+                <fullName>Benefits Membership</fullName>
+                <default>false</default>
+                <label>Benefits Membership</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

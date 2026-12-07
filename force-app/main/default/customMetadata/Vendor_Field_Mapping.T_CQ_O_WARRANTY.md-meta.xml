@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>T_CQ_O_WARRANTY</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Aggregation_Strategy__c</field>
+        <value xsi:type="xsd:string">NONE</value>
+    </values>
+    <values>
+        <field>Apply_To_Search_Modes__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Collection_Path__c</field>
+        <value xsi:type="xsd:string">parts</value>
+    </values>
+    <values>
+        <field>Conditional_Requirement_Code__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Data_Type__c</field>
+        <value xsi:type="xsd:string">STRING</value>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Direction__c</field>
+        <value xsi:type="xsd:string">OUTBOUND</value>
+    </values>
+    <values>
+        <field>Format_Pattern__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Internal_Field_Code__c</field>
+        <value xsi:type="xsd:string">WARRANTY_DESCRIPTIONS</value>
+    </values>
+    <values>
+        <field>List_Delimiter__c</field>
+        <value xsi:type="xsd:string">|</value>
+    </values>
+    <values>
+        <field>Maximum_Length__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Maximum_Numeric_Value__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Minimum_Length__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Minimum_Numeric_Value__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Omit_When_Blank__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Record_Scope__c</field>
+        <value xsi:type="xsd:string">PART_ITEM</value>
+    </values>
+    <values>
+        <field>Requirement_Mode__c</field>
+        <value xsi:type="xsd:string">OPTIONAL</value>
+    </values>
+    <values>
+        <field>Sensitive__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Sequence__c</field>
+        <value xsi:type="xsd:double">110.0</value>
+    </values>
+    <values>
+        <field>Source_Reference__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Source_Type__c</field>
+        <value xsi:type="xsd:string">REQUEST_CONTEXT</value>
+    </values>
+    <values>
+        <field>Transformation_Strategy__c</field>
+        <value xsi:type="xsd:string">DELIMITED_LIST</value>
+    </values>
+    <values>
+        <field>Transport_Location__c</field>
+        <value xsi:type="xsd:string">BODY</value>
+    </values>
+    <values>
+        <field>Validation_Message__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Validation_Strategy__c</field>
+        <value xsi:type="xsd:string">NONE</value>
+    </values>
+    <values>
+        <field>Value_Mapping_Group__c</field>
+        <value xsi:type="xsd:string">WARRANTY_TYPE</value>
+    </values>
+    <values>
+        <field>Vendor_Endpoint__c</field>
+        <value xsi:type="xsd:string">TEAL_CREATE_QUOTE</value>
+    </values>
+    <values>
+        <field>Vendor_Field_Path__c</field>
+        <value xsi:type="xsd:string">part.warrantyDescription</value>
+    </values>
+</CustomMetadata>

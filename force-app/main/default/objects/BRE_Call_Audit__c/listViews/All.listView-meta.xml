@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All</fullName>
+    <columns>NAME</columns>
+    <columns>Caller_Method__c</columns>
+    <columns>Method_Call_Count__c</columns>
+    <columns>Contract_Number__c</columns>
+    <columns>CREATEDBY_USER</columns>
+    <columns>CREATED_DATE</columns>
+    <columns>Rule_Name__c</columns>
+    <columns>Rule_Type__c</columns>
+    <columns>Source__c</columns>
+    <columns>User__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>All</label>
+</ListView>

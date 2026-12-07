@@ -9,6 +9,9 @@ And Creates V2_AWS3__File__c object record to display files in salesforce from A
 ----------    --------------------         ---------------------------------------------
 05/09/2025     Abhishek jain               MRT-628 This Batch Class used to Upload Files FRom salesforce to AmazonAWS3. 
 And Creates V2_AWS3__File__c object record to display files in salesforce from AmazonAWS3
+11/04/2026     (developer)                 MRT3-46 Copy Document Tags and Description from the
+                                           ContentVersion to the new V2_AWS3__File__c record
+                                           before the Salesforce file is deleted.
 ******************************************************************************************/
 global class S3FileMigrationBatch implements Database.Batchable<sObject>, Database.AllowsCallouts, Schedulable {
     
@@ -38,12 +41,15 @@ global class S3FileMigrationBatch implements Database.Batchable<sObject>, Databa
             }
             
             //Fetch List of ContentVersion using above list of contentDocumentId
+            //MRT3-46: Description and Document_Tags__c added so they can be copied to S3 record
             List<ContentVersion> versionList = new List<ContentVersion>([SELECT 
                                                                          Id, 
                                                                          Title,
                                                                          VersionData, 
                                                                          FileExtension,
-                                                                         ContentDocumentId
+                                                                         ContentDocumentId,
+                                                                         Description,
+                                                                         Document_Tags__c
                                                                          FROM ContentVersion 
                                                                          WHERE ContentDocumentId IN :documentIdList
                                                                          AND FileExtension != 'snote']);
@@ -76,7 +82,10 @@ global class S3FileMigrationBatch implements Database.Batchable<sObject>, Databa
                         // Function used to upload files from salesforce to the Amazons3. We make a callout in this method.
                         uploadToS3(s3Key, documentIdToVersionMap.get(link.ContentDocumentId).VersionData);
                         //prepare a map where contentDocumentId is key and V2_AWS3__File__c record is value
-                        documentIdToaws3Map.put(link.ContentDocumentId, createAWSFileRecord(fileName, extension, link.LinkedEntityId, s3Key));
+                        V2_AWS3__File__c awsFile = createAWSFileRecord(fileName, extension, link.LinkedEntityId, s3Key);
+                        //MRT3-46: carry the document tags and description over to the S3 file record
+                        copyDocumentDetails(documentIdToVersionMap.get(link.ContentDocumentId), awsFile);
+                        documentIdToaws3Map.put(link.ContentDocumentId, awsFile);
                         
                     }Catch(Exception e) {
                         QDX_Log.error('Exception Occurred: ' +e.getMessage()+ 'Line Number: '+e.getLineNumber() + 'Trace'+e.getStackTraceString());
@@ -125,6 +134,16 @@ global class S3FileMigrationBatch implements Database.Batchable<sObject>, Databa
         aws.V2_AWS3__Related_To__c = recordId;
         aws.V2_AWS3__Package_Type__c = 'AwsS3' ;
         return aws;
+    }
+    
+    //MRT3-46: copy Document Tags and Description from the Salesforce file to the S3 file record
+    @TestVisible
+    private static void copyDocumentDetails(ContentVersion version, V2_AWS3__File__c aws) {
+        if (version == null || aws == null) {
+            return;
+        }
+        aws.Document_Tags__c = version.Document_Tags__c;
+        aws.Document_Description__c = version.Description;
     }
     
     //make a callout to AmazonAWS3 to upload file

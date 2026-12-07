@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Misuse Abuse</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 5. Any breakdown caused by misuse, abuse, negligence, lack of normal maintenance (adjustments,
+alignments, tune-ups, etc.), failure to protect YOUR VEHICLE from further damage when a breakdown has occurred, failure
+to maintain proper levels of lubricants and/or coolants, or if YOUR VEHICLE has been used for racing or any other forms of
+competitive driving, plowing snow, or for towing a trailer weighing in excess of 2,000 pounds or any vehicle or object unless
+YOUR VEHICLE is equipped with a factory-installed or authorized tow package.</value>
+    </values>
+</CustomMetadata>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>MC Private Key</label>
+    <protected>false</protected>
+    <values>
+        <field>DateTimeValue__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>LongTextValue__c</field>
+        <value xsi:type="xsd:string">-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDt1iBXH2jjg+Fl
+zqm1bsjKDtRVzEuPSqM4Fh7TioPAoa0BbDBdlGPDpj82hrcnopjSgUoo+ZIFjcpj
+/XCrs4RF39ZTVmtkhpM5C+D7Wx6sHNMSRpT4IHSbhWJVOBHAa+UY7EoybR7UIWJe
+DRx6nqo8ifkHE9Vhs4OLmLk1jZW2gm4dIPZ91wtuR+XLu7z8BKfc2zZBBmcbZZ+o
+S8ZTXOSHd7s924aiAd+oCjVoVyZwTcYJ0JWvDz0gXQ0EkcH1vbQcbO5IEhN0UW5h
+NyoE4n7DOscX848UipYVwESt4KnCFHSksioG90Nvms+01TWr7YtkrWmrubOjHOAp
+SXW58ABBAgMBAAECggEACq04GnEghkYfUjCq0ag9f0SXJ5raMX6KQTRNAfYP4A/h
+8lRm/2xv5hKKd+ooQrE75wdCywAZHAK3eTGhYzPV1kUsG+WfQI4CAeeUm/QFNni8
+yO8+NL1QPsMIHQc9VMQDLtE8q3LWlXNCNTKleqOwxLL06OptA8vJNfUPK2ZFuEGg
+gvilPyjtXZve56YYfhC126RIGb8Gxq5aDbTRx5E9U9AQbEfnEQW1JxGY04s/H+KB
+5qnFV6RS2LfS0GEhBp9Z2qq8U/Tf0FJY9IrR77gqe0VG8xfRKydBdFTbtRuSaV/k
+tZd1OsNF2+cOkxtbjhs4aurEj/SnBd+n+EoRej30+QKBgQD8WmwxWYr1QhSLq7L5
+0kb7vxOptnJGr9Vqgfu5l1LLHswrhUJFwPojKMbSBTAaOj0FnrscAa2HL5SSqFPx
+3jgQg1blxg50FOMV/Wp/hlan0ZSGZqPpicpwpsC+1EfZ+2xJ8puvv41Yq07OQ8u4
+op7NkA4mockVtvHP6/iFBi5L3wKBgQDxRf/CMz+vRgYPKNKgV8Eo3blNBHn5/BXM
+udC0HnPVGNe+rfRUHbMkU4QjEgwwT64YM8U/FG/wUw1vYPH8ql8i/MExhN45zviW
+yiZAHUD9GxcBfK/c+Tk4F0JY8/A3lx6svehJtHzVFanw5PKh+kX+jugNX84/YLXH
+rFhFFJE33wKBgQD4svSlviWgiDtPWyvL4VxrhmiOfWwqFegyS2AWC/hgjj2RNoeV
+zxW1yN4I5Wv+rR6uhzzH4S9vZ4j48EOqvuJqA8aENKjR5jPW3CU1AOQuB/Jkcotg
+AZgtZWnXp8YYIh0a06pzjkhy9oF37oC7uijfVfVcRV2ztNSjoV8PWoQN6QKBgQC4
+1/j+rkavIIWJ3auoPjL0/RF2yOQuOgv1gbI8HEx/yP2YzyqtuudBAF7ug2glJxZo
+4ljOX/j2dJqJZwtdmKU0Z9IW/wVF4qQe2hZ97iuY/cUdVYpiT+mfaGpjPdgerr9I
+dmHc/dLZaTR+ItkkcVpokNGFVY3sjkoWBJrHqd8rnwKBgG+SltO/nXDuYkkgBdqf
+KT4rk40TDo7l2mZ4zVAyLykCoT2HJTHD6ia3ExDtZ03hdEkb5Ss3/2k0HfvYvmIk
+LaUNbKhsnty86EHtVGRsV9JsF8opq2aDQyjwjtoXX+HPtBHZs32yE2wkav8d5P79
+DcAK4IGwoJkJ8cA+j0thdsHJ
+-----END PRIVATE KEY-----</value>
+    </values>
+    <values>
+        <field>NumberValue__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>ProfileId__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>QDX_SF_Instance__c</field>
+        <value xsi:type="xsd:string">PRODUCTION</value>
+    </values>
+    <values>
+        <field>TextValue__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Text_1__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Text_2__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Text_3__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Text_4__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>UserName__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>isActive__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>isDefault__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+</CustomMetadata>

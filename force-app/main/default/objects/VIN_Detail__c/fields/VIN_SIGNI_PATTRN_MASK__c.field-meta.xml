@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VIN_SIGNI_PATTRN_MASK__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Stores the value of the Squish VIN for vehicles matching the attributes defined in this record</description>
+    <externalId>true</externalId>
+    <label>Squish VIN</label>
+    <length>50</length>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

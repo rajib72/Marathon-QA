@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>12</label>
+    <protected>false</protected>
+    <values>
+        <field>Coverage_Level__c</field>
+        <value xsi:type="xsd:string">Gold</value>
+    </values>
+    <values>
+        <field>Decision_Matrix_Name__c</field>
+        <value xsi:type="xsd:string">MAC_DM_VSC_Fortegra_Surcharges_Gold</value>
+    </values>
+    <values>
+        <field>Table_Name__c</field>
+        <value xsi:type="xsd:string">MAC DM VSC Fortegra Surcharges</value>
+    </values>
+</CustomMetadata>

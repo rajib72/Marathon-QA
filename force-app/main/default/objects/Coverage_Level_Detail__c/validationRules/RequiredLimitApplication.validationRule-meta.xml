@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>RequiredLimitApplication</fullName>
+    <active>true</active>
+    <description>Make limit application required only when Loss Category &lt;&gt; null</description>
+    <errorConditionFormula>IF(AND(Loss_Category_lu__c &lt;&gt; null, Text( Limit_Application__c ) == null)  , true, false)</errorConditionFormula>
+    <errorDisplayField>Limit_Application__c</errorDisplayField>
+    <errorMessage>Limit Application must be provided if Loss Category &lt;&gt; NULL</errorMessage>
+</ValidationRule>

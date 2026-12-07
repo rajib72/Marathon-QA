@@ -1,5 +1,5 @@
 /**
-* Sends pending Customer Notification Outbox events to the
+* Sends eligible Notification Outbox events to the
 * Marathon Connect application webhook.
 *
 * Standard events are sent one request per outbox record.
@@ -7,7 +7,9 @@
 * CONTRACT_EXPIRY_REMINDER_90 events are grouped into one request
 * per Queueable execution while preserving duplicate customer IDs.
 *
-* No retry processing is included in the current implementation.
+* Reservations and HTTP dispatch run in separate transactions.
+* Retry and recovery dispatch are disabled for this release.
+* Failures require reconciliation before an approved retry.
 */
 public without sharing class NotificationWebhookDispatcher
 implements Queueable, Database.AllowsCallouts {
@@ -20,12 +22,28 @@ implements Queueable, Database.AllowsCallouts {
     
     private static final String STATUS_FAILED =
         'Failed';
+
+    private static final String STATUS_PROCESSING = 'Processing';
+    private static final String STATUS_RETRY_PENDING = 'Retry Pending';
+    // Enable after confirming Marathon's HTTP 429 response means no acceptance.
+    private static final Boolean AUTO_RETRY_RATE_LIMIT = false;
+    // Recovery and retries are out of scope for this release, including
+    // previously marked Retry Pending rows. Failure handling is unchanged.
+    private static final Boolean ENABLE_SCHEDULED_RETRY_DISPATCH = false;
+    private static final Integer MAX_AUTOMATIC_ATTEMPTS = 3;
+    private static final Integer RETRY_DELAY_HOURS = 1;
+    private static final Integer MAX_STANDARD_CALLOUTS = 10;
+    private static final Integer PENDING_RECOVERY_HOURS = 24;
+
+    // Enable only after reconciling historical Pending records in QA.
+    private static final Boolean RECOVER_OLD_PENDING = false;
     
     /*
 * Contract and Finance notifications are dispatched through
 * the scheduled noon process rather than in real time.
 *
-* Claim and Policy Reminder events are intentionally excluded.
+* Initial Claim and Policy Reminder events use explicit-ID dispatch.
+* Scheduled retry dispatch remains disabled for this release.
 */
     private static final Set<String> SCHEDULED_NOTIFICATION_CATEGORIES =
         new Set<String>{
@@ -48,6 +66,11 @@ implements Queueable, Database.AllowsCallouts {
     private Datetime scheduledCutoff;
     private Datetime scheduledCursorCreatedDate;
     private Id scheduledCursorRecordId;
+
+    // A reserved worker is the only phase allowed to make callouts.
+    private List<Id> reservedRecordIds;
+    private Datetime reservationTime;
+    private Boolean hasContinuation = false;
     /**
 * Creates a dispatcher for explicitly supplied outbox records.
 *
@@ -64,8 +87,8 @@ implements Queueable, Database.AllowsCallouts {
     }
     
     /**
-* Creates a scheduled dispatcher that processes Pending
-* Policy and Finance notification events up to one fixed cutoff.
+* Creates a scheduled dispatcher that processes eligible Pending
+* Policy/Finance events and due retries up to one fixed cutoff.
 *
 * The same cutoff is carried through all chained Queueables so
 * records created after the noon run begins are never picked up
@@ -113,7 +136,7 @@ implements Queueable, Database.AllowsCallouts {
     
     /**
 * Starts the scheduled noon dispatch for Pending Policy and
-* Finance notifications.
+* Finance notifications and due standard retries.
 *
 * scheduledCutoff represents the fixed boundary for the entire
 * Queueable chain.
@@ -136,164 +159,195 @@ implements Queueable, Database.AllowsCallouts {
         );
     }
     
-    public void execute(
-        QueueableContext context
-    ) {
-        /*
-* Scheduled mode is used only for Contract and Finance
-* notifications waiting for the noon dispatch.
-*/
-        if (scheduledPendingMode) {
-            if (
-                !NotificationIntegrationConfigService.isIntegrationEnabled()
-            ) {
-                return;
-            }
-            
-            executeScheduledPolicyFinanceDispatch(
-                context
-            );
-            
+    public void execute(QueueableContext context) {
+        if (!NotificationIntegrationConfigService.isIntegrationEnabled()) {
+            // A previously reserved worker stays Processing for review.
             return;
         }
-        
-        /*
-* Existing explicit-ID behavior is retained for
-* real-time Claim events and reminder dispatch.
-*/
-        if (
-            outboxRecordIds == null ||
-            outboxRecordIds.isEmpty()
-        ) {
-            return;
+
+        if (reservedRecordIds != null && !reservedRecordIds.isEmpty()) {
+            executeReservedDispatch(context);
+        } else if (scheduledPendingMode) {
+            executeScheduledPolicyFinanceDispatch(context);
+        } else if (outboxRecordIds != null && !outboxRecordIds.isEmpty()) {
+            executeExplicitIdDispatch(context);
         }
-        
-        if (
-            !NotificationIntegrationConfigService.isIntegrationEnabled()
-        ) {
-            return;
-        }
-        
-        executeExplicitIdDispatch(
-            context
-        );
     }
-    
+
     /**
-* Existing explicit-ID dispatch path.
-*
-* Used by real-time Claim notifications and by notification
-* processes that already know the exact outbox record IDs.
-*/
-    private void executeExplicitIdDispatch(
-        QueueableContext context
-    ) {
+     * Selects explicit Pending events for real-time Claims and reminders.
+     * Keeps the configured reminder group size and caps standard callouts.
+     */
+    private void executeExplicitIdDispatch(QueueableContext context) {
         Integer maximumEvents =
             NotificationIntegrationConfigService.getMaximumEventsPerDispatch();
-        
-        RecordIdPartition partition =
-            partitionRecordIds(
-                outboxRecordIds,
-                maximumEvents
-            );
-        
-        List<Customer_Notification_Outbox__c>
-            currentOutboxRecords =
-            queryPendingOutboxRecords(
-                partition.currentRecordIds
-            );
-        
-        if (!currentOutboxRecords.isEmpty()) {
-            dispatchCurrentRecords(
-                currentOutboxRecords,
-                context.getJobId()
-            );
+        RecordIdPartition partition = partitionRecordIds(
+            outboxRecordIds, maximumEvents
+        );
+        List<Id> candidates = new List<Id>();
+        List<Id> remainingIds = new List<Id>();
+        Integer standardCount = 0;
+
+        for (Notification_Outbox__c row :
+            queryPendingOutboxRecords(partition.currentRecordIds)) {
+            if (equalsIgnoreCase(row.Event_Code__c, REMINDER_EVENT_CODE)) {
+                candidates.add(row.Id);
+            } else if (standardCount < MAX_STANDARD_CALLOUTS) {
+                candidates.add(row.Id);
+                standardCount++;
+            } else {
+                remainingIds.add(row.Id);
+            }
         }
-        
-        /*
-* Preserve the existing bounded Queueable chaining
-* behavior for explicit IDs.
-*/
-        if (!partition.remainingRecordIds.isEmpty()) {
-            System.enqueueJob(
-                new NotificationWebhookDispatcher(
-                    partition.remainingRecordIds
-                )
-            );
-        }
+        remainingIds.addAll(partition.remainingRecordIds);
+
+        NotificationWebhookDispatcher worker =
+            new NotificationWebhookDispatcher(remainingIds);
+        worker.hasContinuation = !remainingIds.isEmpty();
+        reserveAndEnqueue(candidates, worker, false);
     }
-    
+
     /**
-* Processes Pending Policy and Finance events that existed at or
-* before the fixed scheduled cutoff.
-*
-* Records created after the cutoff are intentionally left Pending
-* for the next scheduled noon execution.
-*/
+     * Selects scheduled Pending Policy/Finance events and explicitly
+     * approved, due standard retries. The original cutoff is retained.
+     */
     private void executeScheduledPolicyFinanceDispatch(
         QueueableContext context
     ) {
-        Integer maximumEvents =
-            NotificationIntegrationConfigService.getMaximumEventsPerDispatch();
-        
-        List<Customer_Notification_Outbox__c>
-            currentOutboxRecords =
+        Integer maximumEvents = Math.min(
+            NotificationIntegrationConfigService.getMaximumEventsPerDispatch(),
+            MAX_STANDARD_CALLOUTS
+        );
+        List<Notification_Outbox__c> rows =
             queryScheduledPendingOutboxRecords(
-                scheduledCutoff,
-                scheduledCursorCreatedDate,
-                scheduledCursorRecordId,
-                maximumEvents
+                scheduledCutoff, scheduledCursorCreatedDate,
+                scheduledCursorRecordId, maximumEvents
             );
-        
-        if (currentOutboxRecords.isEmpty()) {
+        if (rows.isEmpty()) return;
+
+        List<Id> candidates = new List<Id>();
+        for (Notification_Outbox__c row : rows) candidates.add(row.Id);
+        Notification_Outbox__c lastRow = rows[rows.size() - 1];
+        NotificationWebhookDispatcher worker =
+            new NotificationWebhookDispatcher(
+                scheduledCutoff, lastRow.CreatedDate, lastRow.Id
+            );
+        worker.hasContinuation = rows.size() == maximumEvents;
+        reserveAndEnqueue(candidates, worker, true);
+    }
+
+    /**
+     * Reserve under row locks, rechecking eligibility after lock acquisition.
+     * No HTTP callout is made in this transaction. If update/enqueue fails,
+     * the reservation rolls back. Never automatically reclaim Processing.
+     */
+    private static void reserveAndEnqueue(
+        List<Id> candidateIds,
+        NotificationWebhookDispatcher worker,
+        Boolean scheduled
+    ) {
+        List<Notification_Outbox__c> reservations =
+            new List<Notification_Outbox__c>();
+        Datetime nowValue = System.now();
+        Datetime stamp = Datetime.newInstanceGmt(
+            nowValue.yearGmt(), nowValue.monthGmt(), nowValue.dayGmt(),
+            nowValue.hourGmt(), nowValue.minuteGmt(), nowValue.secondGmt()
+        );
+
+        if (!candidateIds.isEmpty()) {
+            // Query by ID only so eligibility is evaluated after acquiring locks.
+            for (Notification_Outbox__c row : [
+                SELECT Id, Status__c, Event_Code__c, Notification_Category__c,
+                       CreatedDate, Next_Retry_At__c, Attempt_Count__c,
+                       Delivered_At__c
+                FROM Notification_Outbox__c
+                WHERE Id IN :candidateIds
+                FOR UPDATE
+            ]) {
+                if (row.Delivered_At__c != null) continue;
+                Boolean eligible = scheduled
+                    ? isEligibleScheduled(row, worker.scheduledCutoff)
+                    : isUnattemptedPending(row);
+                if (!eligible) continue;
+
+                reservations.add(new Notification_Outbox__c(
+                    Id = row.Id,
+                    Status__c = STATUS_PROCESSING,
+                    Processing_Started_At__c = stamp
+                ));
+            }
+        }
+
+        if (reservations.isEmpty()) {
+            worker.enqueueContinuation();
             return;
         }
-        
-        /*
-* Capture the cursor before dispatching. CreatedDate and Id are
-* immutable and provide a stable position for the next job.
-*/
-        Customer_Notification_Outbox__c lastRecord =
-            currentOutboxRecords[
-                currentOutboxRecords.size() - 1
-            ];
-        
-        Datetime nextCursorCreatedDate =
-            lastRecord.CreatedDate;
-        
-        Id nextCursorRecordId =
-            lastRecord.Id;
-        
-        dispatchCurrentRecords(
-            currentOutboxRecords,
-            context.getJobId()
+        // All-or-none DML; the sending job is queued in the same transaction.
+        update reservations;
+        worker.reservationTime = stamp;
+        worker.reservedRecordIds = new List<Id>();
+        for (Notification_Outbox__c row : reservations) {
+            worker.reservedRecordIds.add(row.Id);
+        }
+        System.enqueueJob(worker);
+    }
+
+    private static Boolean isUnattemptedPending(Notification_Outbox__c row) {
+        return row.Status__c == STATUS_PENDING &&
+            row.Delivered_At__c == null &&
+            (row.Attempt_Count__c == null || row.Attempt_Count__c == 0);
+    }
+
+    private static Boolean isEligibleScheduled(
+        Notification_Outbox__c row, Datetime cutoff
+    ) {
+        if (cutoff == null || row.CreatedDate > cutoff ||
+            row.Delivered_At__c != null) return false;
+        if (isUnattemptedPending(row)) {
+            if (SCHEDULED_NOTIFICATION_CATEGORIES.contains(
+                row.Notification_Category__c)) return true;
+            return RECOVER_OLD_PENDING &&
+                row.CreatedDate <= cutoff.addHours(-PENDING_RECOVERY_HOURS);
+        }
+        // A reminder is a group request, not an independently replayable row.
+        return ENABLE_SCHEDULED_RETRY_DISPATCH &&
+            row.Status__c == STATUS_RETRY_PENDING &&
+            !equalsIgnoreCase(row.Event_Code__c, REMINDER_EVENT_CODE) &&
+            row.Next_Retry_At__c != null && row.Next_Retry_At__c <= cutoff &&
+            (row.Attempt_Count__c == null || row.Attempt_Count__c < 999);
+    }
+
+    /**
+     * Separate callout transaction. No DML before the HTTP requests.
+     * Status and reservation stamp must still match this worker.
+     */
+    private void executeReservedDispatch(QueueableContext context) {
+        List<Notification_Outbox__c> rows = queryReservedOutboxRecords(
+            reservedRecordIds, reservationTime
         );
-        
-        /*
-* When the full chunk was returned there may be additional
-* eligible records. Chain exactly one child Queueable.
-*
-* The original cutoff is preserved for the complete chain.
-*/
-        if (
-            currentOutboxRecords.size() ==
-            maximumEvents
-        ) {
-            System.enqueueJob(
-                new NotificationWebhookDispatcher(
-                    scheduledCutoff,
-                    nextCursorCreatedDate,
-                    nextCursorRecordId
-                )
-            );
+        if (!rows.isEmpty()) {
+            dispatchCurrentRecords(rows, context.getJobId());
+        }
+        enqueueContinuation();
+    }
+
+    private void enqueueContinuation() {
+        if (!hasContinuation) return;
+        if (scheduledPendingMode) {
+            System.enqueueJob(new NotificationWebhookDispatcher(
+                scheduledCutoff, scheduledCursorCreatedDate,
+                scheduledCursorRecordId
+            ));
+        } else if (outboxRecordIds != null && !outboxRecordIds.isEmpty()) {
+            System.enqueueJob(new NotificationWebhookDispatcher(outboxRecordIds));
         }
     }
-    
+
     /**
 * Sends all records selected for the current Queueable execution.
 */
     private static void dispatchCurrentRecords(
-        List<Customer_Notification_Outbox__c>
+        List<Notification_Outbox__c>
         outboxRecords,
         Id queueableJobId
     ) {
@@ -319,14 +373,14 @@ implements Queueable, Database.AllowsCallouts {
             return;
         }
         
-        List<Customer_Notification_Outbox__c>
+        List<Notification_Outbox__c>
             reminderRecords =
             new List<
-            Customer_Notification_Outbox__c
+            Notification_Outbox__c
             >();
         
         for (
-            Customer_Notification_Outbox__c outboxRecord :
+            Notification_Outbox__c outboxRecord :
             outboxRecords
         ) {
             if (
@@ -364,7 +418,7 @@ implements Queueable, Database.AllowsCallouts {
 * Sends one standard Claim, Contract, or Finance event.
 */
     private static void dispatchStandardEvent(
-        Customer_Notification_Outbox__c outboxRecord,
+        Notification_Outbox__c outboxRecord,
         String endpoint,
         Datetime attemptTime
     ) {
@@ -418,23 +472,23 @@ implements Queueable, Database.AllowsCallouts {
 * Duplicate customer IDs are intentionally preserved.
 */
     private static void dispatchReminderEvents(
-        List<Customer_Notification_Outbox__c>
+        List<Notification_Outbox__c>
         reminderRecords,
         String endpoint,
         Datetime attemptTime
     ) {
         List<Id> customerIds = new List<Id>();
         
-        List<Customer_Notification_Outbox__c>
+        List<Notification_Outbox__c>
             validReminderRecords =
             new List<
-            Customer_Notification_Outbox__c
+            Notification_Outbox__c
             >();
         
         Datetime reminderEventTime;
         
         for (
-            Customer_Notification_Outbox__c reminderRecord :
+            Notification_Outbox__c reminderRecord :
             reminderRecords
         ) {
             initializeAttempt(
@@ -513,7 +567,7 @@ implements Queueable, Database.AllowsCallouts {
                 );
             
             for (
-                Customer_Notification_Outbox__c
+                Notification_Outbox__c
                 reminderRecord :
                 validReminderRecords
             ) {
@@ -538,7 +592,7 @@ implements Queueable, Database.AllowsCallouts {
 * request receive the same delivery result.
 */
         for (
-            Customer_Notification_Outbox__c reminderRecord :
+            Notification_Outbox__c reminderRecord :
             validReminderRecords
         ) {
             /*
@@ -650,7 +704,7 @@ implements Queueable, Database.AllowsCallouts {
     }
     
     private static void initializeAttempt(
-        Customer_Notification_Outbox__c outboxRecord,
+        Notification_Outbox__c outboxRecord,
         Datetime attemptTime
     ) {
         Decimal previousAttemptCount =
@@ -669,7 +723,7 @@ implements Queueable, Database.AllowsCallouts {
     }
     
     private static void applyDispatchResult(
-        Customer_Notification_Outbox__c outboxRecord,
+        Notification_Outbox__c outboxRecord,
         DispatchResult result,
         Datetime attemptTime
     ) {
@@ -689,7 +743,7 @@ implements Queueable, Database.AllowsCallouts {
     }
     
     private static void applySuccess(
-        Customer_Notification_Outbox__c outboxRecord,
+        Notification_Outbox__c outboxRecord,
         DispatchResult result,
         Datetime attemptTime
     ) {
@@ -714,7 +768,7 @@ implements Queueable, Database.AllowsCallouts {
     }
     
     private static void applyFailure(
-        Customer_Notification_Outbox__c outboxRecord,
+        Notification_Outbox__c outboxRecord,
         DispatchResult result,
         Datetime attemptTime
     ) {
@@ -742,14 +796,22 @@ implements Queueable, Database.AllowsCallouts {
                 MAX_LONG_TEXT_LENGTH
             );
         
-        /*
-* Retry is intentionally not implemented in this phase.
-*/
-        outboxRecord.Next_Retry_At__c = null;
+        // Only a definite rate-limit rejection of a standard request
+        // is automatically retried. Ambiguous failures and grouped reminders
+        // require reconciliation with Marathon before another callout.
+        if (AUTO_RETRY_RATE_LIMIT && result.httpStatusCode == 429 &&
+            !equalsIgnoreCase(outboxRecord.Event_Code__c, REMINDER_EVENT_CODE) &&
+            outboxRecord.Attempt_Count__c < MAX_AUTOMATIC_ATTEMPTS) {
+            outboxRecord.Status__c = STATUS_RETRY_PENDING;
+            outboxRecord.Next_Retry_At__c =
+                attemptTime.addHours(RETRY_DELAY_HOURS);
+        } else {
+            outboxRecord.Next_Retry_At__c = null;
+        }
     }
     
     private static void markAllAsConfigurationFailure(
-        List<Customer_Notification_Outbox__c>
+        List<Notification_Outbox__c>
         outboxRecords,
         Datetime attemptTime,
         Exception ex
@@ -766,7 +828,7 @@ implements Queueable, Database.AllowsCallouts {
             );
         
         for (
-            Customer_Notification_Outbox__c outboxRecord :
+            Notification_Outbox__c outboxRecord :
             outboxRecords
         ) {
             initializeAttempt(
@@ -787,7 +849,7 @@ implements Queueable, Database.AllowsCallouts {
 * problem does not prevent the other response results from saving.
 */
     private static void saveOutboxUpdates(
-        List<Customer_Notification_Outbox__c>
+        List<Notification_Outbox__c>
         outboxRecords,
         Id queueableJobId
     ) {
@@ -838,165 +900,82 @@ implements Queueable, Database.AllowsCallouts {
         }
     }
     
-    private static List<
-        Customer_Notification_Outbox__c
-        > queryPendingOutboxRecords(
-            List<Id> recordIds
-        ) {
-            if (
-                recordIds == null ||
-                recordIds.isEmpty()
-            ) {
-                return new List<
-                    Customer_Notification_Outbox__c
-                    >();
-            }
-            
-            return [
-                SELECT
-                Id,
-                Event_Id__c,
-                Event_Code__c,
-                Event_Time__c,
-                Customer__c,
-                Insurance_Policy__c,
-                Claim__c,
-                Request_Payload__c,
-                Status__c,
-                Attempt_Count__c,
-                Processing_Started_At__c,
-                Last_Attempt_At__c,
-                Next_Retry_At__c,
-                Delivered_At__c,
-                HTTP_Status_Code__c,
-                Response_Body__c,
-                Error_Message__c,
-                Failure_Type__c,
-                CreatedDate
-                FROM Customer_Notification_Outbox__c
-                WHERE
-                Id IN :recordIds
-                AND Status__c = :STATUS_PENDING
-                ORDER BY CreatedDate ASC, Id ASC
-            ];
+    private static List<Notification_Outbox__c> queryPendingOutboxRecords(
+        List<Id> recordIds
+    ) {
+        if (recordIds == null || recordIds.isEmpty()) {
+            return new List<Notification_Outbox__c>();
         }
-    
+        return [
+            SELECT Id, Event_Code__c, CreatedDate
+            FROM Notification_Outbox__c
+            WHERE Id IN :recordIds AND Status__c = :STATUS_PENDING
+            AND Delivered_At__c = NULL
+            AND (Attempt_Count__c = NULL OR Attempt_Count__c = 0)
+            ORDER BY CreatedDate ASC, Id ASC
+        ];
+    }
+
+    private static List<Notification_Outbox__c> queryReservedOutboxRecords(
+        List<Id> recordIds, Datetime stamp
+    ) {
+        return [
+            SELECT Id, Event_Id__c, Event_Code__c, Event_Time__c,
+                   Customer__c, Insurance_Policy__c, Claim__c,
+                   Request_Payload__c, Status__c, Attempt_Count__c,
+                   Processing_Started_At__c, Last_Attempt_At__c,
+                   Next_Retry_At__c, Delivered_At__c, HTTP_Status_Code__c,
+                   Response_Body__c, Error_Message__c, Failure_Type__c,
+                   CreatedDate
+            FROM Notification_Outbox__c
+            WHERE Id IN :recordIds AND Status__c = :STATUS_PROCESSING
+            AND Processing_Started_At__c = :stamp
+            AND Delivered_At__c = NULL
+            ORDER BY CreatedDate ASC, Id ASC
+        ];
+    }
+
     /**
-* Retrieves the next bounded set of Pending Policy and Finance
-* notification events for the scheduled noon process.
-*
-* Claims are excluded because they are dispatched in real time.
-* Policy Reminder records are excluded because the reminder batch
-* handles those separately.
-*/
-    private static List<Customer_Notification_Outbox__c>
+     * Scheduled selection handles unattempted Pending Policy/Finance rows.
+     * Retry and old-Pending recovery predicates are disabled in this release.
+     * Failed, Delivered and actively reserved rows are not selected.
+     */
+    private static List<Notification_Outbox__c>
         queryScheduledPendingOutboxRecords(
-            Datetime cutoff,
-            Datetime cursorCreatedDate,
-            Id cursorRecordId,
-            Integer maximumEvents
+            Datetime cutoff, Datetime cursorCreatedDate,
+            Id cursorRecordId, Integer maximumEvents
         ) {
-            if (cutoff == null) {
-                return new List<
-                    Customer_Notification_Outbox__c
-                    >();
-            }
-            
-            Integer safeMaximum =
-                maximumEvents == null ||
-                maximumEvents <= 0
-                ? 50
-                : Math.min(
-                    maximumEvents,
-                    100
-                );
-            
-            /*
-* First Queueable execution.
-*/
-            if (
-                cursorCreatedDate == null ||
-                cursorRecordId == null
-            ) {
-                return [
-                    SELECT
-                    Id,
-                    Event_Id__c,
-                    Event_Code__c,
-                    Event_Time__c,
-                    Notification_Category__c,
-                    Customer__c,
-                    Insurance_Policy__c,
-                    Claim__c,
-                    Request_Payload__c,
-                    Status__c,
-                    Attempt_Count__c,
-                    Processing_Started_At__c,
-                    Last_Attempt_At__c,
-                    Next_Retry_At__c,
-                    Delivered_At__c,
-                    HTTP_Status_Code__c,
-                    Response_Body__c,
-                    Error_Message__c,
-                    Failure_Type__c,
-                    CreatedDate
-                    FROM Customer_Notification_Outbox__c
-                    WHERE
-                    Status__c = :STATUS_PENDING
-                    AND Notification_Category__c
-                    IN :SCHEDULED_NOTIFICATION_CATEGORIES
-                    AND CreatedDate <= :cutoff
-                    ORDER BY CreatedDate ASC, Id ASC
-                    LIMIT :safeMaximum
-                ];
-            }
-            
-            /*
-* Chained Queueable execution.
-*
-* CreatedDate + Id provides deterministic pagination
-* without OFFSET.
-*/
-            return [
-                SELECT
-                Id,
-                Event_Id__c,
-                Event_Code__c,
-                Event_Time__c,
-                Notification_Category__c,
-                Customer__c,
-                Insurance_Policy__c,
-                Claim__c,
-                Request_Payload__c,
-                Status__c,
-                Attempt_Count__c,
-                Processing_Started_At__c,
-                Last_Attempt_At__c,
-                Next_Retry_At__c,
-                Delivered_At__c,
-                HTTP_Status_Code__c,
-                Response_Body__c,
-                Error_Message__c,
-                Failure_Type__c,
-                CreatedDate
-                FROM Customer_Notification_Outbox__c
-                WHERE
-                Status__c = :STATUS_PENDING
-                AND Notification_Category__c
-                IN :SCHEDULED_NOTIFICATION_CATEGORIES
-                AND CreatedDate <= :cutoff
-                AND (
-                    CreatedDate > :cursorCreatedDate
-                    OR (
-                        CreatedDate = :cursorCreatedDate
-                        AND Id > :cursorRecordId
-                    )
-                )
-                ORDER BY CreatedDate ASC, Id ASC
-                LIMIT :safeMaximum
-            ];
+        if (cutoff == null) return new List<Notification_Outbox__c>();
+        Integer safeMaximum = maximumEvents == null || maximumEvents <= 0
+            ? MAX_STANDARD_CALLOUTS : Math.min(maximumEvents, MAX_STANDARD_CALLOUTS);
+        Datetime recoveryCutoff = cutoff.addHours(-PENDING_RECOVERY_HOURS);
+        // When recovery is disabled, the additional predicate is not included.
+        String query = 'SELECT Id, CreatedDate FROM Notification_Outbox__c ' +
+            'WHERE CreatedDate <= :cutoff AND Delivered_At__c = NULL AND (' +
+            '(Status__c = :pendingStatus AND Notification_Category__c IN :categories ' +
+            'AND (Attempt_Count__c = NULL OR Attempt_Count__c = 0))';
+        if (ENABLE_SCHEDULED_RETRY_DISPATCH) {
+            query += ' OR (Status__c = :retryStatus AND Event_Code__c != :reminderCode ' +
+                'AND Next_Retry_At__c != NULL AND Next_Retry_At__c <= :cutoff ' +
+                'AND (Attempt_Count__c = NULL OR Attempt_Count__c < 999))';
         }
-    
+        if (RECOVER_OLD_PENDING) {
+            query += ' OR (Status__c = :pendingStatus AND CreatedDate <= :recoveryCutoff ' +
+                'AND (Attempt_Count__c = NULL OR Attempt_Count__c = 0))';
+        }
+        query += ')';
+        if (cursorCreatedDate != null && cursorRecordId != null) {
+            query += ' AND (CreatedDate > :cursorCreatedDate OR ' +
+                '(CreatedDate = :cursorCreatedDate AND Id > :cursorRecordId))';
+        }
+        query += ' ORDER BY CreatedDate ASC, Id ASC LIMIT :safeMaximum';
+        String pendingStatus = STATUS_PENDING;
+        String retryStatus = STATUS_RETRY_PENDING;
+        String reminderCode = REMINDER_EVENT_CODE;
+        Set<String> categories = SCHEDULED_NOTIFICATION_CATEGORIES;
+        return Database.query(query);
+    }
+
     private static RecordIdPartition partitionRecordIds(
         List<Id> allRecordIds,
         Integer maximumEvents

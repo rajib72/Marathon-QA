@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Allocation_Type__c</fullName>
+    <description>Indicates how the funding is applied</description>
+    <label>Allocation Type</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Pay in Full</fullName>
+                <default>false</default>
+                <label>Pay in Full</label>
+            </value>
+            <value>
+                <fullName>Funding Percent</fullName>
+                <default>false</default>
+                <label>Funding Percent</label>
+            </value>
+            <value>
+                <fullName>Reserve Split</fullName>
+                <default>false</default>
+                <label>Reserve Split</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

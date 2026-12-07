@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Maximum_Parts</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(
+    ISBLANK(Maximum_Parts_Per_Request__c),
+
+    Maximum_Parts_Per_Request__c &lt; 1,
+
+    AND(
+        Supports_Multi_Part_Request__c,
+        Maximum_Parts_Per_Request__c &lt; 2
+    ),
+
+    AND(
+        NOT(Supports_Multi_Part_Request__c),
+        Maximum_Parts_Per_Request__c &lt;&gt; 1
+    )
+)</errorConditionFormula>
+    <errorMessage>Maximum Parts Per Request must be 1 for single-part operations and greater than 1 for multi-part operations.</errorMessage>
+</ValidationRule>

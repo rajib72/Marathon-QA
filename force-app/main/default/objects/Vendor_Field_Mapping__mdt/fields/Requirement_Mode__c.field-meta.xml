@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Requirement_Mode__c</fullName>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Requirement Mode</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>OPTIONAL</fullName>
+                <default>true</default>
+                <label>OPTIONAL</label>
+            </value>
+            <value>
+                <fullName>REQUIRED</fullName>
+                <default>false</default>
+                <label>REQUIRED</label>
+            </value>
+            <value>
+                <fullName>CONDITIONAL</fullName>
+                <default>false</default>
+                <label>CONDITIONAL</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

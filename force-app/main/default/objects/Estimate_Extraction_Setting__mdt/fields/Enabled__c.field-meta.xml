@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Enabled__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Turns estimate reading on or off for the whole org.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>Untick to stop sending estimates to Claude.</inlineHelpText>
+    <label>Enabled</label>
+    <type>Checkbox</type>
+</CustomField>

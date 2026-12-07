@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>79</label>
+    <protected>false</protected>
+    <values>
+        <field>Coverage_Level__c</field>
+        <value xsi:type="xsd:string">Premier</value>
+    </values>
+    <values>
+        <field>Decision_Matrix_Name__c</field>
+        <value xsi:type="xsd:string">MAC_DM_VSC_AmTrust_Premier</value>
+    </values>
+    <values>
+        <field>Table_Name__c</field>
+        <value xsi:type="xsd:string">MAC DM VSC AmTrust</value>
+    </values>
+</CustomMetadata>

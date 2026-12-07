@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Numeric_Range</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    NOT(ISBLANK(Minimum_Numeric_Value__c)),
+    NOT(ISBLANK(Maximum_Numeric_Value__c)),
+    Minimum_Numeric_Value__c &gt;
+        Maximum_Numeric_Value__c
+)</errorConditionFormula>
+    <errorMessage>Minimum Numeric Value cannot exceed Maximum Numeric Value.</errorMessage>
+</ValidationRule>

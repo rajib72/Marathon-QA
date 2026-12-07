@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Commercial Usage</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 8. INELIGIBLE VEHICLES: Any vehicle not expressly listed on the current CONTRACT rate card or
+classification list: Vehicles with True Mileage Unknown (TMU); Vehicles over 1 ton classification, taxis, buses, and city and
+state owned vehicles; vehicles used for commercial purposes, racing competition, time trials or rallies; vehicles modified from
+manufacturer&apos;s specifications; vehicles not purchased/authorized through a licensed authorized agent; vehicles with fifth
+wheel or a snow plow attachment; and vehicles purchased by a minor. Any vehicle that has been assigned a salvage title as a
+result of flood or fire damage.</value>
+    </values>
+</CustomMetadata>

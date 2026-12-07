@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Lack of Maintenance</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 10. Any breakdown caused by contamination of fluids, fuels, use of fuels containing more than 10%
+ethanol, coolants, or lubricants, or rust or corrosion. Any damage due to loss of fluid is not covered. 12. Any loss caused by a
+lack of proper and necessary amount of coolants or lubricants.</value>
+    </values>
+</CustomMetadata>

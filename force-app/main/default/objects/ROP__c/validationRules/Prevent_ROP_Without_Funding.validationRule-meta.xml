@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Prevent_ROP_Without_Funding</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISNEW(),
+    OR(
+        ISBLANK(Contract__r.DLRS_Total_Funded_Amount_from_Funding__c),
+        Contract__r.DLRS_Total_Funded_Amount_from_Funding__c = 0
+    )
+)</errorConditionFormula>
+    <errorMessage>Funding must be applied to a contract before a ROP can be created.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Default_Response_Parser__c</fullName>
+    <description>Selects the default strategy used to parse successful vendor responses.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Default Response Parser</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PENDING_CONFIGURATION</fullName>
+                <default>true</default>
+                <label>Pending Configuration</label>
+            </value>
+            <value>
+                <fullName>NO_CONTENT</fullName>
+                <default>false</default>
+                <label>No Content</label>
+            </value>
+            <value>
+                <fullName>SINGLE_OBJECT</fullName>
+                <default>false</default>
+                <label>Single Object</label>
+            </value>
+            <value>
+                <fullName>QUOTE_COLLECTION</fullName>
+                <default>false</default>
+                <label>Quote Collection</label>
+            </value>
+            <value>
+                <fullName>NESTED_QUOTE_COLLECTION</fullName>
+                <default>false</default>
+                <label>Nested Quote Collection</label>
+            </value>
+            <value>
+                <fullName>JSON_PATH</fullName>
+                <default>false</default>
+                <label>JSON Path</label>
+            </value>
+            <value>
+                <fullName>CUSTOM_STRATEGY</fullName>
+                <default>false</default>
+                <label>Approved Custom Strategy</label>
+            </value>
+            <value>
+                <fullName>TOKEN_RESPONSE</fullName>
+                <default>false</default>
+                <label>TOKEN RESPONSE</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All</fullName>
+    <columns>NAME</columns>
+    <columns>AllocationCode__c</columns>
+    <columns>RatingRecordID__c</columns>
+    <columns>Allocation_Amount__c</columns>
+    <columns>Label_for_Fee_Amount_Rollup__c</columns>
+    <columns>Refundable__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>All</label>
+</ListView>

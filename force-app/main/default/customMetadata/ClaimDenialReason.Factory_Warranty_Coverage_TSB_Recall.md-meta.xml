@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Factory Warranty Coverage/TSB/Recall</label>
+    <protected>false</protected>
+    <values>
+        <field>DenialClause__c</field>
+        <value xsi:type="xsd:string">VIII. EXCLUSIONS – 9. Prior repairs which are the subject of any third party warranty or any prior repairs where there is
+demonstrable negligence or failure in workmanship; Repairs for which the responsibility is covered by any warranty of the
+manufacturer such as extended drive train coverage, or a repairer&apos;s guarantee regardless of their ability to pay for such repair.
+Further, coverage under this CONTRACT is similarly limited in the event of a breakdown if the manufacturer has announced
+its responsibility through any means including public recalls and factory service bulletins.</value>
+    </values>
+</CustomMetadata>
