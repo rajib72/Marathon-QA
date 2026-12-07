@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- Apex Classes -->
+    <types>
+        <members>ClaimItemTriggerHandler</members>
+        <members>ClaimTriggerHandler</members>
+        <members>HighValueApprovalEmailController</members>
+        <members>HighValueApprovalEmailControllerTest</members>
+        <members>HighValueClaimApprovalService</members>
+        <members>HighValueClaimApprovalServiceTest</members>
+        <members>PaymentTriggerHandler</members>
+        <name>ApexClass</name>
+    </types>
+
+    <!-- Apex Component -->
+    <types>
+        <members>HighValueApprovalWorkItemLink</members>
+        <name>ApexComponent</name>
+    </types>
+
+    <!-- Apex Trigger -->
+    <types>
+        <members>ClaimItemTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+
+    <!-- Approval Process -->
+    <types>
+        <members>Claim.High_Value_Claim_Approval</members>
+        <name>ApprovalProcess</name>
+    </types>
+
+    <!-- Custom Fields on Claim and Custom Metadata -->
+    <types>
+        <members>Claim.Approval_Total__c</members>
+        <members>Claim.High_Value_Approval_Status__c</members>
+        <members>Claim.High_Value_Approved_Amount__c</members>
+        <members>Claim.High_Value_Approved_By__c</members>
+        <members>Claim.High_Value_Approved_Date__c</members>
+        <members>High_Value_Claim_Setting__mdt.Go_Live_Date__c</members>
+        <members>High_Value_Claim_Setting__mdt.Queue_Developer_Name__c</members>
+        <members>High_Value_Claim_Setting__mdt.Threshold_Amount__c</members>
+        <name>CustomField</name>
+    </types>
+
+    <!-- Custom Metadata Records -->
+    <types>
+        <members>High_Value_Claim_Setting.Default</members>
+        <name>CustomMetadata</name>
+    </types>
+
+    <!-- Custom Metadata Type Object -->
+    <types>
+        <members>High_Value_Claim_Setting__mdt</members>
+        <name>CustomObject</name>
+    </types>
+
+    <!-- Email Templates -->
+    <types>
+        <members>Claims_Approval_Templates</members>
+        <members>Claims_Approval_Templates/High_Value_Claim_Approval_Request</members>
+        <members>Claims_Approval_Templates/High_Value_Claim_Decision_Submitter</members>
+        <name>EmailTemplate</name>
+    </types>
+
+    <!-- Permission Set -->
+    <types>
+        <members>High_Value_Claim_Approval_Access</members>
+        <name>PermissionSet</name>
+    </types>
+
+    <!-- Queue -->
+    <types>
+        <members>Claims_Management</members>
+        <name>Queue</name>
+    </types>
+
+    <!-- Workflow -->
+    <types>
+        <members>Claim</members>
+        <name>Workflow</name>
+    </types>
+
+    <version>68.0</version>
+</Package>

@@ -58,6 +58,11 @@ public without sharing class ClaimTriggerHandler {
             newClaims,
             oldClaimMap
         );
+
+        HighValueClaimApprovalService.handleClaimAfterUpdate(
+            newClaims,
+            oldClaimMap
+        );
     }
     
     /**

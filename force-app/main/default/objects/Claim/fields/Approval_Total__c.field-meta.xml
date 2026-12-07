@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Approval_Total__c</fullName>
+    <description>Total qualifying amount of Claim Items (Requested, Authorized, Approved to Pay, Paid) submitted for High-Value Approval.</description>
+    <externalId>false</externalId>
+    <label>Approval Total</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackHistory>true</trackHistory>
+    <type>Currency</type>
+</CustomField>

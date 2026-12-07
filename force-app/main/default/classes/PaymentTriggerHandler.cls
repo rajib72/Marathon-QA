@@ -264,6 +264,7 @@ public class PaymentTriggerHandler {
                     Id,
                     Name,
                     Claim.Name,
+                    Claim.High_Value_Approval_Status__c,
                     Claim.PolicyNumber.VIN__c,
                     Payee_Name__c
                 FROM ClaimItem
@@ -315,12 +316,23 @@ public class PaymentTriggerHandler {
             }
 
 
+            Boolean hasBlockedApproval = false;
+            for (ClaimItem ci : paymentClaimItems) {
+                if (ci.Claim != null && 
+                    (ci.Claim.High_Value_Approval_Status__c == 'Pending' || ci.Claim.High_Value_Approval_Status__c == 'Rejected')) {
+                    hasBlockedApproval = true;
+                    payment.addError('Payment cannot be processed. High-Value Claim Approval for claim ' + payment.Claim_Number__c + ' is currently ' + ci.Claim.High_Value_Approval_Status__c + '.');
+                    break;
+                }
+            }
+
             /*
              * -------------------------------------------------
              * Matching Claim Items found.
              * -------------------------------------------------
              */
             if (
+                !hasBlockedApproval &&
                 !paymentClaimItems.isEmpty()
             ) {
 

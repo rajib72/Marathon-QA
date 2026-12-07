@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <available>true</available>
+    <description>Notification sent to Claims Management approvers when qualifying items reach or exceed $15,000.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>High-Value Claim Approval Request</name>
+    <style>none</style>
+    <subject>High-Value Claim Approval Required: {!relatedTo.ClaimNumber}</subject>
+    <type>visualforce</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>

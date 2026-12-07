@@ -7,7 +7,9 @@ trigger ClaimItemTrigger on ClaimItem (
     before update,
     after update,
     before insert,
-    after insert
+    after insert,
+    after delete,
+    after undelete
 ) {
     if(UtilityClass.triggerActiveCheck('ClaimItem')) {
         
@@ -48,6 +50,18 @@ trigger ClaimItemTrigger on ClaimItem (
         
         if(Trigger.isAfter && Trigger.isInsert){
             ClaimItemTriggerHandler.handleAfterInsert(
+                Trigger.new
+            );
+        }
+
+        if(Trigger.isAfter && Trigger.isDelete){
+            ClaimItemTriggerHandler.handleAfterDelete(
+                Trigger.old
+            );
+        }
+
+        if(Trigger.isAfter && Trigger.isUndelete){
+            ClaimItemTriggerHandler.handleAfterUndelete(
                 Trigger.new
             );
         }

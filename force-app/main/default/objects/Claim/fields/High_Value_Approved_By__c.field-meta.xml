@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>High_Value_Approved_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Manager who approved the High-Value Claim.</description>
+    <externalId>false</externalId>
+    <label>High-Value Approved By</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>ApprovedHighValueClaims</relationshipName>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Lookup</type>
+</CustomField>

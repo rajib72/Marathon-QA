@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>High_Value_Approved_Amount__c</fullName>
+    <description>The specific total amount approved by the Claims Management team during High-Value Approval.</description>
+    <externalId>false</externalId>
+    <label>High-Value Approved Amount</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackHistory>true</trackHistory>
+    <type>Currency</type>
+</CustomField>

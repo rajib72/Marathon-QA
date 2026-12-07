@@ -9,6 +9,7 @@ public WITHOUT SHARING class ClaimItemTriggerHandler {
 * Function for handling actions before insert Trigger
 */    
     public static void handleBeforeInsert(List<ClaimItem> newClaims){
+        HighValueClaimApprovalService.validatePaymentBlocked(newClaims, null);
         setRateForLaborType(newClaims);
         updateClaimItem(newClaims);
         updateDeductibleDetails(newClaims);
@@ -19,6 +20,7 @@ public WITHOUT SHARING class ClaimItemTriggerHandler {
 * Function for handling actions before update Trigger
 */    
     public static void handleBeforeUpdate(Map<Id,ClaimItem> oldMap, List<ClaimItem> newClaims){
+        HighValueClaimApprovalService.validatePaymentBlocked(newClaims, oldMap);
         validateInvoiceNumberForAuthorizedStatus(newClaims);
         createPaymentRecord(oldMap,newClaims);
         updateClaimItem(newClaims);
@@ -39,7 +41,9 @@ public WITHOUT SHARING class ClaimItemTriggerHandler {
         updateApprovedAmountOnClaim(oldMap, newClaims);
 
         //added by Joyita Sarkar 19.8.26
-    generateAuthorizationNumber(oldMap, newClaims);
+        generateAuthorizationNumber(oldMap, newClaims);
+
+        HighValueClaimApprovalService.evaluateHighValueApproval(newClaims, oldMap);
         
     }
     
@@ -50,7 +54,22 @@ public WITHOUT SHARING class ClaimItemTriggerHandler {
         System.debug('called claim item trigger handler after insert');
         updateClaimRollupFields(NULL, newClaims);
         updateAppliedDeductibleOnClaim(NULL,newClaims);
-         updateApprovedAmountOnClaim(NULL, newClaims);
+        updateApprovedAmountOnClaim(NULL, newClaims);
+        HighValueClaimApprovalService.evaluateHighValueApproval(newClaims, null);
+    }
+
+    /**
+     * Function for handling actions after delete Trigger
+     */
+    public static void handleAfterDelete(List<ClaimItem> oldClaims){
+        HighValueClaimApprovalService.evaluateHighValueApprovalOnDelete(oldClaims);
+    }
+
+    /**
+     * Function for handling actions after undelete Trigger
+     */
+    public static void handleAfterUndelete(List<ClaimItem> newClaims){
+        HighValueClaimApprovalService.evaluateHighValueApproval(newClaims, null);
     }
     
     /**commented by Joyita

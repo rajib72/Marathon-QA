@@ -1,0 +1,11 @@
+<apex:component controller="HighValueApprovalEmailController" access="global">
+    <apex:attribute name="claimRecordId" type="Id" assignTo="{!claimId}" description="Claim Record Id"/>
+    <a href="{!workItemUrl}" 
+       style="background-color: #0176d3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: bold; font-size: 14px;">
+       Review &amp; Action Approval Request
+    </a>
+    <p style="margin: 12px 0 0 0; font-size: 12px; color: #555555;">
+        Direct Link:<br/>
+        {!workItemUrl}
+    </p>
+</apex:component>

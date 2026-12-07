@@ -1,0 +1,64 @@
+<messaging:emailTemplate subject="High-Value Claim Approval Required: {!relatedTo.Name}"
+    recipientType="User"
+    relatedToType="Claim">
+    <messaging:htmlEmailBody>
+        <div style="font-family: Arial, sans-serif; font-size: 14px; color: #333333; line-height: 1.5;">
+            <p>Hello Claims Management Team,</p>
+            <p>A claim has reached or exceeded the <b>$15,000.00</b> threshold for qualifying claim items and requires managerial approval before any items can be processed for payment.</p>
+            
+            <div style="background-color: #f8f9fa; border-left: 4px solid #0176d3; padding: 12px 16px; margin: 16px 0;">
+                <h3 style="margin-top: 0; color: #0176d3;">Claim Overview</h3>
+                <p style="margin: 4px 0;"><b>Claim Number:</b> {!relatedTo.Name}</p>
+                <p style="margin: 4px 0;"><b>Approval Total:</b> <apex:outputText value="{0, number, $#,##0.00}"><apex:param value="{!relatedTo.Approval_Total__c}"/></apex:outputText></p>
+                <p style="margin: 4px 0;"><b>High-Value Approval Status:</b> {!relatedTo.High_Value_Approval_Status__c}</p>
+            </div>
+
+            <h3>Qualifying Claim Items</h3>
+            <p>The following items on this claim are in <i>Requested, Authorized, Approved to Pay, or Paid</i> status:</p>
+            <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse; width: 100%; border: 1px solid #dddddd; font-size: 13px;">
+                <tr style="background-color: #f1f3f5; text-align: left;">
+                    <th style="padding: 8px;">Job #</th>
+                    <th style="padding: 8px;">Detail Type</th>
+                    <th style="padding: 8px;">Part #</th>
+                    <th style="padding: 8px;">Description</th>
+                    <th style="padding: 8px;">Status</th>
+                    <th style="padding: 8px; text-align: right;">Amount (Net Claim)</th>
+                </tr>
+                <apex:repeat var="item" value="{!relatedTo.ClaimItems}">
+                    <apex:outputPanel layout="none" rendered="{!item.Status__c == 'Requested' || item.Status__c == 'Authorized' || item.Status__c == 'Approved to Pay' || item.Status__c == 'Paid'}">
+                        <tr>
+                            <td style="padding: 8px;">{!item.Job_Number__c}</td>
+                            <td style="padding: 8px;">{!item.Detail_Type__c}</td>
+                            <td style="padding: 8px;">{!item.Part_Number__c}</td>
+                            <td style="padding: 8px;">{!item.Description}</td>
+                            <td style="padding: 8px;"><b>{!item.Status__c}</b></td>
+                            <td style="padding: 8px; text-align: right;">
+                                <apex:outputText value="{0, number, $#,##0.00}">
+                                    <apex:param value="{!item.NetClaim__c}"/>
+                                </apex:outputText>
+                            </td>
+                        </tr>
+                    </apex:outputPanel>
+                </apex:repeat>
+            </table>
+
+            <div style="margin-top: 24px; padding: 16px; background-color: #f3f3f3; border-radius: 4px; text-align: center;">
+                <p style="margin: 0 0 12px 0; font-size: 15px; font-weight: bold; color: #181818;">Action Required:</p>
+                <c:HighValueApprovalWorkItemLink claimRecordId="{!relatedTo.Id}"/>
+            </div>
+        </div>
+    </messaging:htmlEmailBody>
+    <messaging:plainTextEmailBody>
+High-Value Claim Approval Required: {!relatedTo.Name}
+
+A claim has qualifying claim items totaling ${!relatedTo.Approval_Total__c} which meets or exceeds the $15,000.00 threshold.
+Managerial approval is required before payment can proceed.
+
+Claim Number: {!relatedTo.Name}
+Approval Total: ${!relatedTo.Approval_Total__c}
+Status: {!relatedTo.High_Value_Approval_Status__c}
+
+To review and approve or reject this request, open the claim in Salesforce:
+{!LEFT($Api.Partner_Server_URL_260, FIND('/services', $Api.Partner_Server_URL_260)) + relatedTo.Id}
+    </messaging:plainTextEmailBody>
+</messaging:emailTemplate>
