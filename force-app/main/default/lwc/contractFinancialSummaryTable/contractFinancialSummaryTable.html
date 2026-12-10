@@ -1,0 +1,44 @@
+<template>
+    <lightning-card title={title} icon-name="standard:currency">
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={loading}>
+                <p class="slds-text-color_weak">Loading…</p>
+            </template>
+            <template lwc:elseif={error}>
+                <p class="slds-text-color_error">{errorMessage}</p>
+            </template>
+            <template lwc:elseif={noRows}>
+                <p class="slds-text-color_weak">No amounts on this contract.</p>
+            </template>
+            <template lwc:else>
+                <div class="table-scroll">
+                    <table class="slds-table slds-table_bordered slds-table_col-bordered slds-table_cell-buffer slds-table_striped slds-no-row-hover">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col" class="sticky"><div class="slds-truncate">Type</div></th>
+                                <template for:each={columns} for:item="col">
+                                    <th key={col} scope="col" class="sticky slds-text-align_right"><div class="slds-truncate">{col}</div></th>
+                                </template>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={rows} for:item="row">
+                                <tr key={row.key}>
+                                    <th scope="row"><div class="slds-truncate" title={row.label}>{row.label}</div></th>
+                                    <template for:each={row.cells} for:item="cell">
+                                        <td key={cell.key} class="slds-text-align_right">
+                                            <template lwc:if={cell.blank}></template>
+                                            <template lwc:else>
+                                                <lightning-formatted-number value={cell.value} format-style="currency" currency-code="USD"></lightning-formatted-number>
+                                            </template>
+                                        </td>
+                                    </template>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

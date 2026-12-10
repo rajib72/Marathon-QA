@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Program_Setup__c</fullName>
+    <description>MIB-100: the Program Setup this coverage level belongs to.</description>
+    <inlineHelpText>The Program Setup this coverage level belongs to.</inlineHelpText>
+    <label>Program Setup</label>
+    <referenceTo>Program_Setup__c</referenceTo>
+    <relationshipLabel>Coverages</relationshipLabel>
+    <relationshipName>Coverages</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <trackTrending>false</trackTrending>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

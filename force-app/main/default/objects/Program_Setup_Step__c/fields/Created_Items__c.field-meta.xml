@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Created_Items__c</fullName>
+    <description>MIB-100: JSON list of everything this step created or changed (type, API name or record Id, before value), used for the review screen, re-runs and undo.</description>
+    <inlineHelpText>What this step created or changed. Written by the wizard.</inlineHelpText>
+    <label>Created Items</label>
+    <length>131072</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Effective_Date__c</fullName>
+    <description>MIB-100: first sale date the setup applies to. New matrix versions, Dealer Code Lookup rows and allocations start at 00:00 Central on this date.</description>
+    <inlineHelpText>First sale date this setup applies to. New versions start at midnight Central on this date.</inlineHelpText>
+    <label>Effective Date</label>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

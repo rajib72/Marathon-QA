@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Option_File__c</fullName>
+    <description>MIB-100: Id of the uploaded CSV (ContentVersion) with the option matrix rows for this coverage level. Header = matrix column API names.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>The option rows file for this coverage level, uploaded in the wizard. Leave empty to keep the current option matrix as it is.</inlineHelpText>
+    <label>Option File</label>
+    <length>18</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

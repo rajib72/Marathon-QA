@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>MIB-130: layout of the contract summary tables (Commissions on the Finance tab, Funding on the Billing tab). One record per fee or commission type (the record Label is the row name), with the contract field for each column. A type appears in a table when at least one of that table&apos;s columns is filled. Add or reorder types here; no code change needed.</description>
+    <label>Contract Summary Field</label>
+    <pluralLabel>Contract Summary Fields</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

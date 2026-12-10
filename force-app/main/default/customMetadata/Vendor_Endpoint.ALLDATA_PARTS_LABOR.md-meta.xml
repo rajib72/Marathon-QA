@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>ALLDATA_PARTS_LABOR</label>
+    <protected>false</protected>
+    <values>
+        <field>Accept_Header__c</field>
+        <value xsi:type="xsd:string">application/hal+json</value>
+    </values>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Configuration_Status__c</field>
+        <value xsi:type="xsd:string">DRAFT</value>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Error_Parser_Strategy__c</field>
+        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+    </values>
+    <values>
+        <field>Execution_Mode__c</field>
+        <value xsi:type="xsd:string">DIRECT</value>
+    </values>
+    <values>
+        <field>Execution_Sequence__c</field>
+        <value xsi:type="xsd:double">30.0</value>
+    </values>
+    <values>
+        <field>HTTP_Method__c</field>
+        <value xsi:type="xsd:string">GET</value>
+    </values>
+    <values>
+        <field>Invocation_Policy__c</field>
+        <value xsi:type="xsd:string">ON_DEMAND</value>
+    </values>
+    <values>
+        <field>Is_Primary_Pricing_Endpoint__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Maximum_Parts_Per_Request__c</field>
+        <value xsi:type="xsd:double">1.0</value>
+    </values>
+    <values>
+        <field>Operation__c</field>
+        <value xsi:type="xsd:string">PARTS_LABOR</value>
+    </values>
+    <values>
+        <field>Prerequisite_Endpoint_Code__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Primary_Collection_Path__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Relative_Path__c</field>
+        <value xsi:type="xsd:string">/ADAG/api/dws/ADConnect/v5/carids/{carId}/components/{componentId}/itypes/{informationTypeId}</value>
+    </values>
+    <values>
+        <field>Request_Builder_Strategy__c</field>
+        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+    </values>
+    <values>
+        <field>Request_Content_Type__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Requires_Authentication__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Response_Body_Format__c</field>
+        <value xsi:type="xsd:string">JSON</value>
+    </values>
+    <values>
+        <field>Response_Parser_Strategy__c</field>
+        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+    </values>
+    <values>
+        <field>Shipping_Cost_Mode__c</field>
+        <value xsi:type="xsd:string">PENDING_CONFIRMATION</value>
+    </values>
+    <values>
+        <field>Supported_Search_Modes__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Supports_Catalog_Preference__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Multi_Part_Request__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_OEM_Search__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Powertrain__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Shipping_Preference__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Standard_Parts__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Terminology_Search__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Vendor_SKU_Search__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Supports_Warranty_Preference__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Tax_Cost_Mode__c</field>
+        <value xsi:type="xsd:string">PENDING_CONFIRMATION</value>
+    </values>
+    <values>
+        <field>Timeout_Milliseconds__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Vendor__c</field>
+        <value xsi:type="xsd:string">ALLDATA</value>
+    </values>
+</CustomMetadata>

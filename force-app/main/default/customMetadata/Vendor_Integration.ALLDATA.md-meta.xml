@@ -60,11 +60,11 @@
     </values>
     <values>
         <field>Named_Credential_API_Name__c</field>
-        <value xsi:nil="true"/>
+        <value xsi:type="xsd:string">ALLDATA_API_QA</value>
     </values>
     <values>
         <field>Pricing_Domain__c</field>
-        <value xsi:nil="true"/>
+        <value xsi:type="xsd:string">Labor</value>
     </values>
     <values>
         <field>Supports_Real_Time_Pricing__c</field>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Message__c</fullName>
+    <description>MIB-100: result of the step in plain words: what was done, the error if it failed, or the exact instructions if it is Manual.</description>
+    <inlineHelpText>What the step did, why it failed, or what to do by hand.</inlineHelpText>
+    <label>Message</label>
+    <length>32768</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

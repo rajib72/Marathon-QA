@@ -131,12 +131,16 @@ wiredStateValues({ data, error }) {
     // ============================================================
 
     connectedCallback() {
+        this._handleDocumentClick = () => {
+            this.showOptionsDropdown = false;
+        };
+        document.addEventListener('click', this._handleDocumentClick);
+    }
 
-     //   this.initializeStateOptions();
-
-
-       // this.loadClients();
-
+    disconnectedCallback() {
+        if (this._handleDocumentClick) {
+            document.removeEventListener('click', this._handleDocumentClick);
+        }
     }
 
 
@@ -297,7 +301,7 @@ async handleProductChange(event) {
                 checked: false
             }));
 
-        this.showOptionsDropdown = this.optionOptions.length > 0;
+        this.showOptionsDropdown = false;
         // Load Residence Type values for Home products.
         await this.loadResidenceTypes();
 
@@ -483,6 +487,10 @@ handleResidenceTypeChange(event) {
     // ============================================================
     // OPTIONS DROPDOWN
     // ============================================================
+
+    handleOptionsContainerClick(event) {
+        event.stopPropagation();
+    }
 
     toggleOptionsDropdown() {
 
@@ -850,8 +858,15 @@ validateForm() {
 
     // Auto-specific required fields
     if (this.isAuto) {
-        if (!String(this.saleOdometer ?? '').trim()) {
+        const cleanedOdometer = String(this.saleOdometer ?? '').replace(/,/g, '').trim();
+        if (!cleanedOdometer) {
             missingFields.push('Sale Odometer');
+        } else if (!/^\d+$/.test(cleanedOdometer)) {
+            this.showError(
+                'Invalid Sale Odometer',
+                'Sale Odometer must be a valid non-negative whole number.'
+            );
+            return false;
         }
 
         if (!String(this.vin ?? '').trim()) {

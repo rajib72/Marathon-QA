@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>New_Client_Account_Number__c</fullName>
+    <description>MIB-100: Account Number of the client account the Client step creates.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Only for a new client: the Account Number to give the new account.</inlineHelpText>
+    <label>New Client Account Number</label>
+    <length>40</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

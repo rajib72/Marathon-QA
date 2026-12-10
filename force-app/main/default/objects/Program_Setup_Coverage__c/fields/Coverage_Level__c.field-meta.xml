@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coverage_Level__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>MIB-100: the coverage level this setup uses: the new one created by the Coverage Levels step, or the reused source. Filled by the wizard.</description>
+    <inlineHelpText>The coverage level this setup ends up using. Filled in by the wizard.</inlineHelpText>
+    <label>Coverage Level</label>
+    <referenceTo>Coverage_Level__c</referenceTo>
+    <relationshipLabel>Program Setups</relationshipLabel>
+    <relationshipName>Program_Setup_Coverages</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

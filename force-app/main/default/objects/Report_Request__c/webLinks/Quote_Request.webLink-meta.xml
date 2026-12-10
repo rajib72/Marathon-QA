@@ -9,6 +9,6 @@
     <masterLabel>Quote Request</masterLabel>
     <openType>sidebar</openType>
     <protected>false</protected>
-    <requireRowSelection>true</requireRowSelection>
+    <requireRowSelection>false</requireRowSelection>
     <url>/lightning/cmp/c__InternalQuoteRequestWrapper</url>
 </WebLink>

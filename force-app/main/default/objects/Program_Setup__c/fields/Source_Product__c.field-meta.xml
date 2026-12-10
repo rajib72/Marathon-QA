@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source_Product__c</fullName>
+    <description>MIB-100: the existing program to copy from, as its Product value in Dealer_Code_Lookup (e.g. MAC DM VSC AmTrust). The wizard reads the source program&apos;s coverage levels, sets and allocations from it.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>The existing program to copy from, as it appears in the Product column of Dealer Code Lookup.</inlineHelpText>
+    <label>Source Product</label>
+    <length>80</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

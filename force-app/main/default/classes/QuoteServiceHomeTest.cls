@@ -6,77 +6,6 @@ public class QuoteServiceHomeTest {
     private static final String COVERAGE_MATRIX = 'QSH_Coverage_Matrix';
     private static final String RATE_MATRIX     = 'QSH_Rate_Matrix';
 
-    // ---------- committed test data (avoids "uncommitted work pending" before callouts) ----------
-
-    // Sets a field only if it exists and is createable, so the setup cannot fail to compile or run
-    // because of org-specific field differences.
-    private static void putIfExists(SObject rec, String fieldName, Object val) {
-        Map<String, Schema.SObjectField> fm = rec.getSObjectType().getDescribe().fields.getMap();
-        String key = fieldName.toLowerCase();
-        if (fm.containsKey(key) && fm.get(key).getDescribe().isCreateable()) {
-            rec.put(fieldName, val);
-        }
-    }
-
-    @TestSetup
-    static void setupData() {
-        try {
-            Schema.SObjectType matrixType  = Schema.getGlobalDescribe().get('CalculationMatrix');
-            Schema.SObjectType versionType = Schema.getGlobalDescribe().get('CalculationMatrixVersion');
-            Schema.SObjectType rowType     = Schema.getGlobalDescribe().get('CalculationMatrixRow');
-
-            List<SObject> matrices = new List<SObject>();
-            for (String n : new List<String>{ DEALER_MATRIX, STATE_MATRIX, COVERAGE_MATRIX, RATE_MATRIX }) {
-                SObject m = matrixType.newSObject();
-                putIfExists(m, 'Name', n);
-                putIfExists(m, 'UniqueName', n);
-                matrices.add(m);
-            }
-            insert matrices;
-
-            List<SObject> versions = new List<SObject>();
-            Map<String, Integer> versionIndexByName = new Map<String, Integer>();
-            for (SObject m : matrices) {
-                String uName = String.valueOf(m.get('UniqueName'));
-                SObject v = versionType.newSObject();
-                putIfExists(v, 'Name', uName + '_v1');
-                putIfExists(v, 'CalculationMatrixId', m.Id);
-                putIfExists(v, 'IsEnabled', true);
-                putIfExists(v, 'StartDateTime', System.now().addDays(-1));
-                putIfExists(v, 'Rank', 1);
-                putIfExists(v, 'VersionNumber', 1);
-                versionIndexByName.put(uName, versions.size());
-                versions.add(v);
-            }
-            insert versions;
-
-            Id rateVersionId = versions[versionIndexByName.get(RATE_MATRIX)].Id;
-
-            List<SObject> rows = new List<SObject>();
-            for (String term : new List<String>{ '36', '12' }) {
-                SObject r = rowType.newSObject();
-                putIfExists(r, 'CalculationMatrixVersionId', rateVersionId);
-                putIfExists(r, 'InputData',
-                    '{"CoverageName":"Superior FTP","ResidenceType":"Single Family","TermMonths":"' + term
-                    + '","Deductible":"100","ExpireType":"Time","TermMiles":"0","RateClass":"A"}');
-                putIfExists(r, 'OutputData',
-                    '{"BaseReserve":"100","BasePrice":"200","MaxAge":"10","MaxUnit":"1","RateCode":"R1",'
-                    + '"Commission":"5","PremiumTax":"2"}');
-                rows.add(r);
-            }
-            // row for a different coverage (exercises the non-match path)
-            SObject other = rowType.newSObject();
-            putIfExists(other, 'CalculationMatrixVersionId', rateVersionId);
-            putIfExists(other, 'InputData',
-                '{"CoverageName":"Other","ResidenceType":"Condo","TermMonths":"36"}');
-            putIfExists(other, 'OutputData', '{"BasePrice":"1"}');
-            rows.add(other);
-            insert rows;
-        } catch (Exception e) {
-            System.debug('Matrix test data could not be created: ' + e.getMessage());
-        }
-    }
-
     // ---------- helpers ----------
 
     private static Quote_Client_Config__mdt makeConfig() {
@@ -121,6 +50,10 @@ public class QuoteServiceHomeTest {
         QuoteServiceHome.dealerOptionCostsByTerm = new Map<String, Map<String, Map<String,String>>>();
         QuoteServiceHome.hwMap = new Map<String,String>();
         QuoteServiceHome.stateSetMatrixSet = new Set<String>();
+        QuoteServiceHome.testMatrixNameOverride = '';
+        QuoteServiceHome.testUseInjectedConfig = false;
+        QuoteServiceHome.testPreserveSeededMaps = false;
+        QuoteServiceHome.testRunSetup = false;
     }
 
     private static Map<String,String> options() {
@@ -145,49 +78,85 @@ public class QuoteServiceHomeTest {
     // ---------- processQuoteRequest: validation / error paths ----------
 
     @isTest static void testBlankRequiredFields() {
-        invoke('{"Client":"","OriginalState":"","ResidenceType":""}');
+        String raw = invoke('{"Client":"","OriginalState":"","ResidenceType":""}');
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testInvalidJson() {
-        invoke('not json');
+        String raw = invoke('not json');
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testUnsupportedClient() {
-        invoke(body('No Such Client ZZZ', 'FL', 'Single Family'));
+        String raw = invoke(body('No Such Client ZZZ', 'FL', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
+        System.assertEquals('Unsupported or inactive client', res.get('error'));
     }
 
     @isTest static void testInactiveConfig() {
+        resetMaps();
         Quote_Client_Config__mdt c = makeConfig();
         c.Active__c = false;
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testMissingDealerMatrixConfig() {
+        resetMaps();
         Quote_Client_Config__mdt c = makeConfig();
         c.Dealer_Lookup_Matrix__c = '';
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testMissingCoverageMatrixConfig() {
+        resetMaps();
         Quote_Client_Config__mdt c = makeConfig();
         c.Coverage_Matrix__c = '';
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testMissingStateMatrixConfig() {
+        resetMaps();
         Quote_Client_Config__mdt c = makeConfig();
         c.State_Matrix__c = '';
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testNoQuotesAvailable() {
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        resetMaps();
+        QuoteServiceHome.clientConfig = makeConfig();
+        QuoteServiceHome.testUseInjectedConfig = true;
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
+        System.assertEquals('No quotes available for the requested criteria.', res.get('error'));
     }
 
     // ---------- processQuoteRequest: success paths ----------
 
     @isTest static void testSuccessFL_12MonthSkipped_Dedup_Fallbacks() {
         resetMaps();
+        QuoteServiceHome.clientConfig = makeConfig();
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
         QuoteServiceHome.responseMap.put('D001', new Map<String,String>{
             'Product' => 'Superior Home', 'CoverageLevel' => 'Superior FL', 'ValidationDays' => '45'
@@ -215,13 +184,19 @@ public class QuoteServiceHomeTest {
             'Product' => 'Superior Home', 'CoverageLevel' => 'Superior FL'   // no rate list
         });
 
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        QuoteServiceHome.HWResponse res = (QuoteServiceHome.HWResponse) JSON.deserialize(raw, QuoteServiceHome.HWResponse.class);
+        System.assertEquals(200, res.status);
+        System.assertEquals(2, res.quotes.size(), '12-month and duplicate quotes should be filtered out.');
     }
 
     @isTest static void testSuccessFL_12MonthAllowed() {
+        resetMaps();
         Quote_Client_Config__mdt c = makeConfig();
         c.Allow_12_Month_Quotes__c = true;
-        resetMaps();
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
         QuoteServiceHome.responseMap.put('D001', new Map<String,String>{
             'Product' => 'Superior Home', 'CoverageLevel' => 'Superior FL', 'ValidationDays' => '30'
@@ -230,13 +205,19 @@ public class QuoteServiceHomeTest {
             rate('12', '500', null, '100'), rate('36', '900', null, '100')
         });
 
-        invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        String raw = invoke(body('QSH Test Client', 'FL', 'Single Family'));
+        QuoteServiceHome.HWResponse res = (QuoteServiceHome.HWResponse) JSON.deserialize(raw, QuoteServiceHome.HWResponse.class);
+        System.assertEquals(200, res.status);
+        System.assertEquals(2, res.quotes.size(), 'Both 12-month and 36-month quotes should be returned.');
     }
 
     @isTest static void testSuccessTX_M2M_DefaultsAndOptionFallbacks() {
+        resetMaps();
         Quote_Client_Config__mdt c = makeConfig();
         c.Allow_M2M__c = true;
-        resetMaps();
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
         QuoteServiceHome.responseMap.put('M2M1', new Map<String,String>{
             'Product' => 'Superior M2M Home', 'CoverageLevel' => 'Superior M2M FTP', 'ValidationDays' => '30'
@@ -264,18 +245,27 @@ public class QuoteServiceHomeTest {
         });
         QuoteServiceHome.responseMapList.put('P4', new List<Map<String,String>>{ rate('36',null,null,'100') });
 
-        invoke(body('QSH Test Client', 'TX', 'Single Family'));
+        String raw = invoke(body('QSH Test Client', 'TX', 'Single Family'));
+        QuoteServiceHome.HWResponse res = (QuoteServiceHome.HWResponse) JSON.deserialize(raw, QuoteServiceHome.HWResponse.class);
+        System.assertEquals(200, res.status);
+        System.assertEquals(4, res.quotes.size());
     }
 
     @isTest static void testSuccessCA() {
         resetMaps();
+        QuoteServiceHome.clientConfig = makeConfig();
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
         QuoteServiceHome.responseMap.put('CA1', new Map<String,String>{
             'Product' => 'Superior Home', 'CoverageLevel' => 'Superior IO', 'ValidationDays' => '30'
         });
         QuoteServiceHome.responseMapList.put('CA1', new List<Map<String,String>>{ rate('36','1100',null,'75') });
 
-        invoke(body('QSH Test Client', 'CA', 'Condo'));
+        String raw = invoke(body('QSH Test Client', 'CA', 'Condo'));
+        QuoteServiceHome.HWResponse res = (QuoteServiceHome.HWResponse) JSON.deserialize(raw, QuoteServiceHome.HWResponse.class);
+        System.assertEquals(200, res.status);
+        System.assertEquals(1, res.quotes.size());
     }
 
     // ---------- generateErrorResponse / fetchAllMetadataMatches ----------
@@ -508,6 +498,11 @@ public class QuoteServiceHomeTest {
                 Insurance_Carrier__c = 'Include All', Start_Date__c = started));
         }
         codes.add(new Allocation_Code__c(
+            Name = '8007', Client__c = acc.Id, Product__c = 'Superior Home',
+            Coverage_Level__c = 'Superior FL', Allocation_Amount__c = 'S 9',
+            Descriptor__c = 'Obligor Tax', Term_Months__c = 'Include All',
+            Insurance_Carrier__c = 'Include All', Start_Date__c = started));
+        codes.add(new Allocation_Code__c(
             Name = '8002', Client__c = acc.Id, Product__c = 'Superior Home',
             Coverage_Level__c = 'Superior FL', Allocation_Amount__c = '$25.00',
             Descriptor__c = 'Other', Term_Months__c = 'Include All',
@@ -538,7 +533,7 @@ public class QuoteServiceHomeTest {
         QuoteServiceHome.responseMapList.put('129', new List<Map<String,String>>{
             new Map<String,String>{
                 'BasePrice' => '100', 'BaseReserve' => '50', 'TermMonths' => '36',
-                'PremiumTax' => '5', 'Commission' => '7', 'InsuranceCarrier' => 'AmTrust'
+                'PremiumTax' => '5', 'ObligorTax' => '71.02', 'Commission' => '7', 'InsuranceCarrier' => 'AmTrust'
             },
             new Map<String,String>{ 'TermMonths' => '36', 'InsuranceCarrier' => 'AmTrust' }
         });
@@ -546,6 +541,43 @@ public class QuoteServiceHomeTest {
         Test.startTest();
         QuoteServiceHome.allocationCostLookup(acctName);
         Test.stopTest();
+
+        // 50 (BaseReserve) + 100 (8001 Other) + 5 (Premium Tax) + 71.02 (Obligor Tax S 9) + 25 (8002 Other) = 251.02
+        // (Seller Commission and Reserve are excluded; 8006 'abc' is non-numeric and skipped)
+        System.assertEquals('251.02', QuoteServiceHome.responseMapList.get('129')[0].get('BasePrice'));
+        // 0 (no BaseReserve/BasePrice) + 100 (8001 Other) + 25 (8002 Other) = 125.00
+        System.assertEquals('125.00', QuoteServiceHome.responseMapList.get('129')[1].get('BasePrice'));
+    }
+
+    @isTest static void testAllocationCostLookup_ObligorTaxNumericOverride() {
+        String acctName = 'QSH Obligor Override Client';
+        Account acc = TestDataFactory.createSellingAgencyAccount(true);
+        acc.Name = acctName;
+        update acc;
+
+        Date started = Date.today().addDays(-1);
+        insert new Allocation_Code__c(
+            Name = '8010', Client__c = acc.Id, Product__c = 'Superior Home',
+            Coverage_Level__c = 'Superior FL', Allocation_Amount__c = '$15.50',
+            Descriptor__c = 'Obligor Tax', Term_Months__c = 'Include All',
+            Insurance_Carrier__c = 'Include All', Start_Date__c = started);
+
+        resetMaps();
+        QuoteServiceHome.responseMap.put('129', new Map<String,String>{
+            'Product' => 'Superior Home', 'CoverageLevel' => 'Superior FL'
+        });
+        QuoteServiceHome.responseMapList.put('129', new List<Map<String,String>>{
+            new Map<String,String>{
+                'BaseReserve' => '100', 'TermMonths' => '36',
+                'ObligorTax' => '71.02', 'InsuranceCarrier' => 'AmTrust'
+            }
+        });
+
+        Test.startTest();
+        QuoteServiceHome.allocationCostLookup(acctName);
+        Test.stopTest();
+
+        System.assertEquals('115.50', QuoteServiceHome.responseMapList.get('129')[0].get('BasePrice'));
     }
 
     // ---------- setup ----------
@@ -570,29 +602,43 @@ public class QuoteServiceHomeTest {
 
     @isTest static void testM2MProductWhenM2MDisabled() {
         resetMaps();
+        QuoteServiceHome.clientConfig = makeConfig();
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
         QuoteServiceHome.responseMap.put('M1', new Map<String,String>{
             'Product' => 'Superior M2M Home', 'CoverageLevel' => 'Superior FTP', 'ValidationDays' => '30'
         });
         QuoteServiceHome.responseMapList.put('M1', new List<Map<String,String>>{ rate('24','300',null,'50') });
 
-        invoke(body('QSH Test Client', 'TX', 'Single Family'));
+        String raw = invoke(body('QSH Test Client', 'TX', 'Single Family'));
+        QuoteServiceHome.HWResponse res = (QuoteServiceHome.HWResponse) JSON.deserialize(raw, QuoteServiceHome.HWResponse.class);
+        System.assertEquals(200, res.status);
+        System.assertEquals(24, res.quotes[0].ContractTermMonths);
     }
 
     @isTest static void testStateMismatchFiltersOut() {
         resetMaps();
+        QuoteServiceHome.clientConfig = makeConfig();
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
-        // CA request, but program coverage is FTP -> filtered; leads to "No quotes available"
+        // CA request, but program coverage is FTP without 'io' -> filtered; leads to "No quotes available"
         QuoteServiceHome.responseMap.put('C1', new Map<String,String>{
-            'Product' => 'Superior Home', 'CoverageLevel' => 'Superior FTP', 'ValidationDays' => '30'
+            'Product' => 'Paramount Home', 'CoverageLevel' => 'Paramount FTP', 'ValidationDays' => '30'
         });
         QuoteServiceHome.responseMapList.put('C1', new List<Map<String,String>>{ rate('36','500',null,'50') });
 
-        invoke(body('QSH Test Client', 'CA', 'Single Family'));
+        String raw = invoke(body('QSH Test Client', 'CA', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
     }
 
     @isTest static void testFtpFilteredForTX() {
         resetMaps();
+        QuoteServiceHome.clientConfig = makeConfig();
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
 
         // TX request, but program coverage is FL -> filtered
         QuoteServiceHome.responseMap.put('T1', new Map<String,String>{
@@ -600,7 +646,65 @@ public class QuoteServiceHomeTest {
         });
         QuoteServiceHome.responseMapList.put('T1', new List<Map<String,String>>{ rate('36','500',null,'50') });
 
-        invoke(body('QSH Test Client', 'TX', 'Single Family'));
+        String raw = invoke(body('QSH Test Client', 'TX', 'Single Family'));
+        Map<String, Object> res = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        System.assertEquals(400, Integer.valueOf(res.get('status')));
+    }
+
+    @isTest static void testGetQuotesForInternalRequest_SuccessAndValidationError() {
+        resetMaps();
+        Quote_Client_Config__mdt c = makeConfig();
+        c.Allow_12_Month_Quotes__c = true;
+        QuoteServiceHome.clientConfig = c;
+        QuoteServiceHome.testUseInjectedConfig = true;
+        QuoteServiceHome.testPreserveSeededMaps = true;
+
+        QuoteServiceHome.responseMap.put('D1', new Map<String,String>{
+            'Product' => 'Superior Home', 'CoverageLevel' => 'Superior FTP', 'ValidationDays' => '30'
+        });
+        QuoteServiceHome.responseMap.put('D2', new Map<String,String>{
+            'Product' => 'Other Home Product', 'CoverageLevel' => 'Superior FTP', 'ValidationDays' => '30'
+        });
+        QuoteServiceHome.responseMapList.put('D1', new List<Map<String,String>>{ rate('36','800',null,'100') });
+        QuoteServiceHome.responseMapList.put('D2', new List<Map<String,String>>{ rate('36','900',null,'100') });
+
+        Test.startTest();
+        List<QuoteServiceHome.HWQuote> internalQuotes =
+            QuoteServiceHome.getQuotesForInternalRequest('QSH Test Client', 'TX', 'Single Family', 'Superior Home', null);
+        System.assertEquals(1, internalQuotes.size(), 'Internal request should filter to Superior Home.');
+        System.assertEquals('Superior Home', internalQuotes[0].Product);
+
+        try {
+            QuoteServiceHome.getQuotesForInternalRequest('', 'TX', 'Single Family', 'Superior Home', null);
+            System.assert(false, 'Expected AuraHandledException for blank client.');
+        } catch (AuraHandledException ex) {
+            System.assert(String.isNotBlank(ex.getMessage()));
+        }
+        Test.stopTest();
+    }
+
+    @isTest(seeAllData=true)
+    static void testEndToEnd_WithOrgMatrices() {
+        resetMaps();
+        QuoteServiceHome.testRunSetup = true;
+        ContractUtility.forceDbFallbackInTest = true;
+        try {
+            Test.startTest();
+            List<QuoteServiceHome.HWQuote> quotes =
+                QuoteServiceHome.getQuotesForInternalRequest(
+                    'Endurance Home Warranty',
+                    'TX',
+                    'Single Family',
+                    'Superior Home',
+                    null
+                );
+            Test.stopTest();
+            System.assertNotEquals(null, quotes);
+            System.assert(!quotes.isEmpty(), 'Expected live Home Warranty quotes from org matrices.');
+        } finally {
+            ContractUtility.forceDbFallbackInTest = false;
+            QuoteServiceHome.testRunSetup = false;
+        }
     }
 
     @isTest static void testStateSetLookup_NoCarrierColumn() {

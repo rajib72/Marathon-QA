@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Max_File_Size_MB__c</fullName>
+    <description>MIB-108: files larger than this are not moved to S3; they stay in Salesforce with S3 Migration Status = Too Large. An Apex callout can&apos;t send more than about 12 MB, and the file also counts against the 12 MB heap.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>Largest file (in MB) the job moves to S3. Lower it if files just under the limit fail with heap errors.</inlineHelpText>
+    <label>Max File Size (MB)</label>
+    <precision>5</precision>
+    <required>true</required>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

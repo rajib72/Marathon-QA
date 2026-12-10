@@ -291,4 +291,28 @@ public class ContractUtilityTest {
             'Response should contain the mock row.'
         );
     }
+
+    @IsTest
+    static void testFetchLookupTableRows_DbFallback() {
+        ContractUtility.forceDbFallbackInTest = true;
+        ContractUtility.testDbRowsOverride = new List<CalculationMatrixRow>{
+            new CalculationMatrixRow(
+                InputData = '{"State":"CA","Active":true}',
+                OutputData = '{"Carrier":"MockCarrier"}'
+            )
+        };
+        Test.startTest();
+        String response = ContractUtility.fetchLookupTableRows('TEST_LOOKUP_TABLE_ID', '0lN000000000000AAA');
+        Test.stopTest();
+        ContractUtility.forceDbFallbackInTest = false;
+        ContractUtility.testDbRowsOverride = null;
+
+        Map<String, Object> parsed = (Map<String, Object>) JSON.deserializeUntyped(response);
+        List<Object> rows = (List<Object>) parsed.get('rows');
+        System.assertEquals(1, rows.size());
+        Map<String, Object> firstRow = (Map<String, Object>) rows[0];
+        Map<String, Object> rowData = (Map<String, Object>) firstRow.get('rowData');
+        System.assertEquals('CA', rowData.get('State'));
+        System.assertEquals('MockCarrier', rowData.get('Carrier'));
+    }
 }

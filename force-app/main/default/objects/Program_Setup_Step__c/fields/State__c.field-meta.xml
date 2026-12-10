@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>State__c</fullName>
+    <description>MIB-100: JSON the step saves between background jobs (its plan and progress). Cleared when the step finishes. Written by the wizard.</description>
+    <inlineHelpText>The step&apos;s plan and progress while it runs. Written by the wizard.</inlineHelpText>
+    <label>State</label>
+    <length>131072</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+</CustomField>

@@ -1,0 +1,195 @@
+<template>
+    <lightning-card title={title} icon-name="custom:custom19">
+        <div slot="actions">
+            <template lwc:if={setup}>
+                <span class="slds-badge slds-m-right_small">{statusLabel}</span>
+                <template lwc:if={showPicker}>
+                    <lightning-button label="Open record" onclick={openRecord} class="slds-m-right_x-small"></lightning-button>
+                </template>
+            </template>
+            <template lwc:if={showPicker}>
+                <lightning-button label="New setup" onclick={newSetup}></lightning-button>
+            </template>
+        </div>
+
+        <div class="slds-p-horizontal_medium">
+            <template lwc:if={showPicker}>
+                <lightning-record-picker
+                    label="Open a setup"
+                    placeholder="Search Program Setups..."
+                    object-api-name="Program_Setup__c"
+                    value={setupId}
+                    onchange={handlePick}
+                    class="slds-m-bottom_medium">
+                </lightning-record-picker>
+            </template>
+
+            <lightning-progress-indicator current-step={screen} type="path" variant="base">
+                <template for:each={screens} for:item="s">
+                    <lightning-progress-step key={s.value} label={s.label} value={s.value}
+                        data-value={s.value} onclick={goTo}></lightning-progress-step>
+                </template>
+            </lightning-progress-indicator>
+
+            <template lwc:if={errorText}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-top_medium" role="alert">
+                    <span class="message">{errorText}</span>
+                </div>
+            </template>
+            <template lwc:if={running}>
+                <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-top_medium" role="status">
+                    The setup is running. Changes are locked until it finishes.
+                </div>
+            </template>
+            <template lwc:if={busy}>
+                <lightning-spinner alternative-text="Working" size="small"></lightning-spinner>
+            </template>
+
+            <!-- 1. Setup details -->
+            <template lwc:if={isDetails}>
+                <lightning-record-edit-form object-api-name="Program_Setup__c" record-id={setupId}
+                    onsuccess={handleDetailsSaved} onerror={handleFormError} class="slds-m-top_medium">
+                    <lightning-messages></lightning-messages>
+                    <div class="slds-grid slds-wrap slds-gutters">
+                        <template for:each={setupFields} for:item="f">
+                            <div key={f} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <lightning-input-field field-name={f} disabled={locked}></lightning-input-field>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="slds-m-top_medium slds-text-align_right">
+                        <lightning-button type="submit" variant="brand" label="Save and continue" disabled={locked}></lightning-button>
+                    </div>
+                </lightning-record-edit-form>
+            </template>
+
+            <!-- 2. Coverage levels and files -->
+            <template lwc:if={isCoverages}>
+                <p class="slds-m-vertical_medium slds-text-color_weak">
+                    One row per coverage level of the new program. Pick the source program's coverage level to copy from.
+                    Leave a matrix name empty to let the wizard work it out. Save the rows, then upload each CSV
+                    (first row = the matrix's column API names). A matrix without a file stays as it is.
+                </p>
+                <template lwc:if={noRows}>
+                    <p class="slds-m-bottom_medium">No coverage levels yet.</p>
+                </template>
+                <template for:each={rowsView} for:item="row">
+                    <div key={row.key} class="slds-box slds-m-bottom_medium">
+                        <div class="slds-grid slds-grid_align-spread slds-m-bottom_small">
+                            <h3 class="slds-text-heading_small">{row.heading}</h3>
+                            <lightning-button-icon icon-name="utility:delete" alternative-text="Remove this coverage level"
+                                data-index={row.index} onclick={removeRow} disabled={locked}></lightning-button-icon>
+                        </div>
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                <lightning-record-picker label="Source coverage level" object-api-name="Coverage_Level__c"
+                                    value={row.Source_Coverage_Level__c} data-index={row.index}
+                                    data-field="Source_Coverage_Level__c" onchange={handleRowInput} disabled={locked}>
+                                </lightning-record-picker>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                <lightning-input label="New coverage level name" value={row.New_Coverage_Level_Name__c}
+                                    data-index={row.index} data-field="New_Coverage_Level_Name__c"
+                                    onchange={handleRowInput} disabled={locked}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                <lightning-record-picker label="Or existing coverage level" object-api-name="Coverage_Level__c"
+                                    value={row.Coverage_Level__c} data-index={row.index}
+                                    data-field="Coverage_Level__c" onchange={handleRowInput} disabled={locked}>
+                                </lightning-record-picker>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-4">
+                                <lightning-input label="Dealer program ID" value={row.Dealer_Program_Id__c}
+                                    data-index={row.index} data-field="Dealer_Program_Id__c"
+                                    onchange={handleRowInput} disabled={locked}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-4">
+                                <lightning-input label="Rate matrix (optional)" value={row.Rate_Matrix__c}
+                                    data-index={row.index} data-field="Rate_Matrix__c"
+                                    onchange={handleRowInput} disabled={locked}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-4">
+                                <lightning-input label="Option matrix (optional)" value={row.Option_Matrix__c}
+                                    data-index={row.index} data-field="Option_Matrix__c"
+                                    onchange={handleRowInput} disabled={locked}></lightning-input>
+                            </div>
+                            <template lwc:if={row.showSurcharge}>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-4">
+                                    <lightning-input label="Surcharge matrix (optional)" value={row.Surcharge_Matrix__c}
+                                        data-index={row.index} data-field="Surcharge_Matrix__c"
+                                        onchange={handleRowInput} disabled={locked}></lightning-input>
+                                </div>
+                            </template>
+                        </div>
+
+                        <template lwc:if={row.saved}>
+                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_small">
+                                <template for:each={row.files} for:item="file">
+                                    <div key={file.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <div class="slds-text-title slds-m-bottom_xx-small">{file.kind} file</div>
+                                        <template lwc:if={file.fileName}>
+                                            <div class="slds-m-bottom_xx-small">
+                                                <lightning-icon icon-name="doctype:csv" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                                {file.fileName}
+                                                <lightning-button-icon icon-name="utility:close" variant="bare" size="small"
+                                                    alternative-text="Remove file from this coverage level" class="slds-m-left_x-small"
+                                                    data-id={row.Id} data-kind={file.kind} onclick={handleClearFile} disabled={locked}>
+                                                </lightning-button-icon>
+                                            </div>
+                                        </template>
+                                        <lightning-file-upload label={file.uploadLabel} accept={csvFormats} record-id={row.Id}
+                                            data-id={row.Id} data-kind={file.kind} onuploadfinished={handleUpload} disabled={locked}>
+                                        </lightning-file-upload>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template lwc:else>
+                            <p class="slds-m-top_small slds-text-color_weak">Save the coverage levels to upload files for this one.</p>
+                        </template>
+                    </div>
+                </template>
+                <div class="slds-grid slds-grid_align-spread">
+                    <lightning-button label="Add coverage level" icon-name="utility:add" onclick={addRow} disabled={locked}></lightning-button>
+                    <lightning-button variant="brand" label="Save coverage levels" onclick={saveRows} disabled={locked}></lightning-button>
+                </div>
+            </template>
+
+            <!-- 3. Steps -->
+            <template lwc:if={isSteps}>
+                <p class="slds-m-vertical_medium slds-text-color_weak">
+                    Pick the steps to run. They run in this order. Steps marked "manual for now" are not automated yet:
+                    the run marks them Manual with instructions.
+                </p>
+                <lightning-checkbox-group name="steps" label="Steps" options={options} value={selectedSteps}
+                    onchange={handleStepsChange} disabled={locked}></lightning-checkbox-group>
+                <div class="slds-m-top_medium slds-text-align_right">
+                    <lightning-button label="Save steps" onclick={saveStepSelection} disabled={locked} class="slds-m-right_x-small"></lightning-button>
+                    <lightning-button variant="brand" label={startLabel} onclick={startRun} disabled={startDisabled}></lightning-button>
+                </div>
+            </template>
+
+            <!-- 4. Run -->
+            <template lwc:if={isRun}>
+                <template lwc:if={noSteps}>
+                    <p class="slds-m-vertical_medium">The run hasn't started. Pick the steps and start it on the Steps screen.</p>
+                </template>
+                <template lwc:else>
+                    <div class="slds-m-vertical_medium">
+                        <lightning-datatable key-field="Id" data={stepRows} columns={stepColumns}
+                            hide-checkbox-column onrowaction={handleStepAction}></lightning-datatable>
+                    </div>
+                </template>
+                <h3 class="slds-text-heading_small slds-m-bottom_x-small">Log</h3>
+                <pre class="log slds-box slds-box_x-small">{log}</pre>
+            </template>
+
+            <template lwc:if={hasSetup}>
+                <div class="slds-grid slds-grid_align-spread slds-m-vertical_medium">
+                    <lightning-button label="Back" onclick={back} disabled={isDetails}></lightning-button>
+                    <lightning-button label="Next" onclick={next} disabled={isRun}></lightning-button>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

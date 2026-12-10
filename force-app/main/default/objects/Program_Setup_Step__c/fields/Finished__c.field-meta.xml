@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Finished__c</fullName>
+    <description>MIB-100: when the step last finished (done, failed or skipped).</description>
+    <inlineHelpText>When this step last finished.</inlineHelpText>
+    <label>Finished</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

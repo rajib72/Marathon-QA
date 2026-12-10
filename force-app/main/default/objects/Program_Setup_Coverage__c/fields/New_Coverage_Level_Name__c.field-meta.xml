@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>New_Coverage_Level_Name__c</fullName>
+    <description>MIB-100: name for the new coverage level the Coverage Levels step creates. Blank when the source coverage level is reused as is. This is also the CoverageName value used in the matrices and expression set conditions.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Name of the new coverage level. Leave blank to reuse the source coverage level as it is.</inlineHelpText>
+    <label>New Coverage Level Name</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

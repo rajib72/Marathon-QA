@@ -23,9 +23,6 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
 
     contractContext = {};
     eligibleMatrixRows = [];
-    originalCoverageId = '';
-    originalDealerProgramId = '';
-    activeDealerProgramId = '';
     mileageDebounceTimeout;
 
     get isAutoProduct() {
@@ -49,10 +46,6 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
             this.contractContext = data;
             this.coverageOptions = data.coverageOptions || [];
             this.activeOptionSet = data.optionSet || '';
-
-            this.originalCoverageId = data.currentCoverageId || '';
-            this.originalDealerProgramId = data.currentDealerProgramId || '';
-            this.activeDealerProgramId = this.originalDealerProgramId;
 
             const initialOpts = data.initialAvailableOptions || [];
             this.optionItems = initialOpts.map(opt => ({
@@ -126,16 +119,6 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
             });
 
             this.activeOptionSet = optResult.activeOptionSet || '';
-
-            // Update Dealer Program Id ONLY when Coverage Level actually changed from the Contract's original Coverage Level
-            if (this.selectedCoverageId === this.originalCoverageId) {
-                this.activeDealerProgramId = this.originalDealerProgramId;
-            } else if (optResult.dealerProgramId) {
-                this.activeDealerProgramId = optResult.dealerProgramId;
-            } else {
-                this.activeDealerProgramId = this.originalDealerProgramId;
-            }
-
             const fetchedOptions = optResult.availableOptions || [];
             const validValues = fetchedOptions.map(o => o.value);
 
@@ -230,6 +213,7 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
 
     handleMileageChange(event) {
         this.saleMileage = event.detail.value !== '' && event.detail.value !== null ? Number(event.detail.value) : null;
+        this.syncToOmniScript();
         window.clearTimeout(this.mileageDebounceTimeout);
         this.mileageDebounceTimeout = window.setTimeout(() => {
             this.loadMatrixRows(false);
@@ -297,7 +281,6 @@ export default class ReRateTableLwc extends OmniscriptBaseMixin(LightningElement
             Deductible__c: this.selectedDeductible !== '' ? Number(this.selectedDeductible) : null,
             Option_1_NonSecureOne: option1Formatted,
             Options_Sets_NonSecureOne: this.activeOptionSet || null,
-            Dealer_Program_Id_NonSecureOne: this.activeDealerProgramId || null,
             IsCommercial: this.selectedOptions.includes('Commercial Use')
         };
 

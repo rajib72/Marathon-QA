@@ -7,10 +7,13 @@
  *    every file unless a file is given its own. "Skip for now" leaves them untagged.
  *  - List: every document on the Claim with its tags and description, wherever it lives
  *    (Salesforce Files waiting for the batch, or V2_AWS3__File__c records already in S3).
- *    New files without tags show "Needs tags". Tag filter, View, and Edit Tags.
+ *    New files without tags show "Needs tags". Tag filter, View, and Edit.
  * Uploading and tagging need the Claims Document Tagging permission set and Claim edit access.
- *
- * MIB-93 Estimate reading (builds on MRT3-46): files saved with the "Estimate" tag are sent to
+ * MIB-99: the Edit pop-up also renames the file for users with the Claims Rename Documents
+ * permission set (Rename_Claim_Documents). The extension is kept; renamed files show their
+ * original name as a tooltip. Only files still in Salesforce can be renamed: files in S3 keep
+ * their name, because the AWS Files component pairs S3 files with their records by name.
+ * MIB-94 Estimate reading (builds on MRT3-46): files saved with the "Estimate" tag are sent to
  * Claude right away (startExtraction). The estimateExtractionPanel child shows progress and
  * the review pop-up that creates Claim Items. "Read line items" re-reads an Estimate file
  * that is still in Salesforce.
@@ -23,6 +26,7 @@ import getTagOptions from '@salesforce/apex/ClaimDocumentController.getTagOption
 import getClaimDocuments from '@salesforce/apex/ClaimDocumentController.getClaimDocuments';
 import updateDocumentTags from '@salesforce/apex/ClaimDocumentController.updateDocumentTags';
 import saveUploadedFileTags from '@salesforce/apex/ClaimDocumentController.saveUploadedFileTags';
+import renameDocument from '@salesforce/apex/ClaimDocumentController.renameDocument';
 import isEstimateReadingEnabled from '@salesforce/apex/EstimateExtractionController.isEnabled';
 import getEstimateTriggerTag from '@salesforce/apex/EstimateExtractionController.getTriggerTag';
 import startExtraction from '@salesforce/apex/EstimateExtractionController.startExtraction';
@@ -36,6 +40,10 @@ const LOCATION_LABELS = {
     Salesforce: 'Salesforce (moving to S3)',
     S3: 'S3'
 };
+// MIB-99: same rules as ClaimDocumentController.cleanFileName
+const NAME_MAX = 255;
+const BLOCKED_NAME_CHARS = /[/\\:*?"<>|#%]/;
+const BLOCKED_NAME_TEXT = '/ \\ : * ? " < > | # %';
 
 export default class ClaimDocumentList extends NavigationMixin(LightningElement) {
     @api recordId;
@@ -43,6 +51,7 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
     rows = [];
     allTags = [];
     canEdit = false;
+    canRename = false;
     filterTag = '';
     isLoading = false;
     hasLoaded = false;
@@ -58,10 +67,13 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
     batchDescription = '';
     isSavingUploads = false;
 
-    // Edit Tags pop-up state
+    // Edit pop-up state
     editRow;
     editTags = [];
     editDescription = '';
+    editName = '';
+    editExtension = '';
+    originalEditName = '';
     isSavingEdit = false;
 
     @wire(getTagOptions)
@@ -98,6 +110,7 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
         try {
             const result = await getClaimDocuments({ claimId: this.recordId });
             this.canEdit = result.canEdit;
+            this.canRename = result.canRename;
             this.rows = (result.documents || []).map((doc) => {
                 const untagged = !doc.tags || doc.tags.length === 0;
                 // Only files still waiting in Salesforce are flagged; older S3 files from before
@@ -113,7 +126,9 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
                     needsTags,
                     tagsText,
                     tagsClass: needsTags ? 'slds-text-color_error' : '',
-                    locationLabel: LOCATION_LABELS[doc.source] || doc.source
+                    locationLabel: LOCATION_LABELS[doc.source] || doc.source,
+                    // MIB-99: original name as a tooltip on renamed files
+                    nameTooltip: doc.originalFileName ? `Original name: ${doc.originalFileName}` : doc.fileName
                 };
             });
         } catch (error) {
@@ -132,7 +147,12 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
             {
                 label: 'File Name',
                 type: 'button',
-                typeAttributes: { label: { fieldName: 'fileName' }, name: 'view', variant: 'base' },
+                typeAttributes: {
+                    label: { fieldName: 'fileName' },
+                    title: { fieldName: 'nameTooltip' },
+                    name: 'view',
+                    variant: 'base'
+                },
                 wrapText: true
             },
             {
@@ -157,8 +177,8 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
     /** Row menu; "Read line items" only for Estimate files still in Salesforce. */
     getRowActions(row, doneCallback) {
         const actions = [{ label: 'View', name: 'view' }];
-        if (this.canEdit) {
-            actions.push({ label: 'Edit Tags', name: 'edit' });
+        if (this.canEdit || this.canRename) {
+            actions.push({ label: 'Edit', name: 'edit' });
         }
         if (this.canEdit && this.canReadEstimate(row)) {
             actions.push({ label: 'Read line items', name: 'readEstimate' });
@@ -385,7 +405,7 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
             if (saved < total) {
                 this.toast(
                     'Some files were not tagged',
-                    `${saved} of ${total} files were tagged. Use Edit Tags in the list for the rest.`,
+                    `${saved} of ${total} files were tagged. Use Edit in the list for the rest.`,
                     'warning'
                 );
             } else {
@@ -395,7 +415,7 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
         } catch (error) {
             this.toast(
                 'Tags not saved',
-                `${reduceError(error)} The files are uploaded; use Edit Tags in the list to add tags.`,
+                `${reduceError(error)} The files are uploaded; use Edit in the list to add tags.`,
                 'error'
             );
         } finally {
@@ -412,7 +432,7 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
         this.newFiles = [];
         this.toast(
             'Files uploaded without tags',
-            `${n} file${n === 1 ? '' : 's'} marked "Needs tags". Use Edit Tags in the list to add them.`,
+            `${n} file${n === 1 ? '' : 's'} marked "Needs tags". Use Edit in the list to add them.`,
             'warning'
         );
         this.load();
@@ -465,7 +485,7 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
         this.dispatchEvent(new RefreshEvent());
     }
 
-    // ---------- Edit Tags (one existing file) ----------
+    // ---------- Edit (one existing file): name, tags, description ----------
 
     get isEditing() {
         return !!this.editRow;
@@ -475,24 +495,78 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
         return this.editRow ? this.editRow.fileName : '';
     }
 
+    get editOriginalName() {
+        return this.editRow && this.editRow.originalFileName ? `Original name: ${this.editRow.originalFileName}` : '';
+    }
+
+    get editExtensionText() {
+        return this.editExtension ? '.' + this.editExtension : '';
+    }
+
     get editTagOptions() {
         return this.toOptions(this.editTags);
     }
 
+    /** MIB-99: only files still in Salesforce can be renamed. */
+    get canRenameThis() {
+        return this.canRename && !!this.editRow && this.editRow.source === SOURCE_SALESFORCE;
+    }
+
+    get renameBlockedForS3() {
+        return this.canRename && !!this.editRow && this.editRow.source !== SOURCE_SALESFORCE;
+    }
+
+    get nameChanged() {
+        return this.canRenameThis && (this.editName || '').trim() !== this.originalEditName;
+    }
+
+    /** Same checks as the server, so the user sees the problem before saving. */
+    get nameError() {
+        if (!this.canRenameThis) {
+            return '';
+        }
+        const name = (this.editName || '').trim();
+        if (!name) {
+            return 'Enter a file name.';
+        }
+        if (BLOCKED_NAME_CHARS.test(name)) {
+            return `The file name can't contain these characters: ${BLOCKED_NAME_TEXT}`;
+        }
+        if (name.length + this.editExtensionText.length > NAME_MAX) {
+            return 'The file name is too long. Use 255 characters or fewer, including the extension.';
+        }
+        return '';
+    }
+
     get saveDisabled() {
-        return this.editTags.length === 0 || this.isSavingEdit;
+        if (this.isSavingEdit || this.nameError) {
+            return true;
+        }
+        // Tags stay required when saving tags; a rename alone doesn't need them
+        const savesTags = this.canEdit && this.editTags.length > 0;
+        return !savesTags && !this.nameChanged;
     }
 
     openEdit(row) {
         this.editRow = row;
         this.editTags = [...(row.tags || [])];
         this.editDescription = row.description || '';
+        this.editExtension = row.fileType || '';
+        this.editName = stripExtension(row.fileName || '', this.editExtension);
+        this.originalEditName = this.editName;
     }
 
     closeEdit() {
         this.editRow = undefined;
         this.editTags = [];
         this.editDescription = '';
+        this.editName = '';
+        this.editExtension = '';
+        this.originalEditName = '';
+    }
+
+    handleEditNameChange(event) {
+        this.editName = event.detail.value;
     }
 
     handleEditTagToggle(event) {
@@ -506,17 +580,27 @@ export default class ClaimDocumentList extends NavigationMixin(LightningElement)
     async saveEdit() {
         this.isSavingEdit = true;
         try {
-            await updateDocumentTags({
-                claimId: this.recordId,
-                recordId: this.editRow.recordId,
-                tags: this.editTags,
-                description: this.editDescription
-            });
-            this.toast('Tags saved', undefined, 'success');
+            if (this.nameChanged) {
+                await renameDocument({
+                    claimId: this.recordId,
+                    recordId: this.editRow.recordId,
+                    newName: this.editName.trim()
+                });
+            }
+            if (this.canEdit && this.editTags.length > 0) {
+                await updateDocumentTags({
+                    claimId: this.recordId,
+                    recordId: this.editRow.recordId,
+                    tags: this.editTags,
+                    description: this.editDescription
+                });
+            }
+            this.toast('Saved', undefined, 'success');
             this.closeEdit();
             this.load();
         } catch (error) {
-            this.toast('Tags not saved', reduceError(error), 'error');
+            this.toast('Not saved', reduceError(error), 'error');
+            this.load();
         } finally {
             this.isSavingEdit = false;
         }
@@ -542,6 +626,13 @@ function toggle(list, value, checked) {
         return list.includes(value) ? list : [...list, value];
     }
     return list.filter((item) => item !== value);
+}
+
+function stripExtension(name, extension) {
+    if (extension && name.toLowerCase().endsWith('.' + extension.toLowerCase())) {
+        return name.slice(0, name.length - extension.length - 1);
+    }
+    return name;
 }
 
 function reduceError(error) {

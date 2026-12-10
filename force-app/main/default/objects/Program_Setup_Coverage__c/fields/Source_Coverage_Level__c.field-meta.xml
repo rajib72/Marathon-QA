@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source_Coverage_Level__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>MIB-100: the existing coverage level to copy (or to reuse, for a new client on an existing program).</description>
+    <inlineHelpText>The existing coverage level to copy from, or to reuse for a new client on an existing program.</inlineHelpText>
+    <label>Source Coverage Level</label>
+    <referenceTo>Coverage_Level__c</referenceTo>
+    <relationshipLabel>Program Setups (as source)</relationshipLabel>
+    <relationshipName>Program_Setup_Sources</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

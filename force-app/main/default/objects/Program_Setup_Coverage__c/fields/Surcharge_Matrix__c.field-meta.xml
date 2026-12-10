@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Surcharge_Matrix__c</fullName>
+    <description>MIB-100: API name of the surcharge decision matrix for this coverage level (created or reused by the Matrices step). Blank for home.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Surcharge matrix for this coverage level. Filled in by the wizard; blank for home.</inlineHelpText>
+    <label>Surcharge Matrix</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

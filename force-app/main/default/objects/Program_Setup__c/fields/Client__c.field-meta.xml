@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Client__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>MIB-100: the client (Selling Agency account). Picked for an existing client; filled by the Client step for a new client.</description>
+    <inlineHelpText>The Selling Agency account. For a new client, leave blank and fill in New Client Name; the Client step creates the account and fills this in.</inlineHelpText>
+    <label>Client</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Program Setups</relationshipLabel>
+    <relationshipName>Program_Setups</relationshipName>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

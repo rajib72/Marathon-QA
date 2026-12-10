@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Receivable_Field__c</fullName>
+    <description>API name of the contract (InsurancePolicy) field shown in the Receivable column of the Funding table. Leave blank if this type has no Receivable amount.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>Contract field API name for the Receivable column (Funding table), e.g. Admin_Fee_Cancel__c. Blank = no cell.</inlineHelpText>
+    <label>Receivable Field</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

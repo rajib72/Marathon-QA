@@ -344,17 +344,41 @@ global class ReRateUtility implements Callable {
         }
     }
     
+    @TestVisible
+    private static Map<String, List<Map<String, String>>> testSurchargeMatrixRowsByName =
+        new Map<String, List<Map<String, String>>>();
+
+    private static final Pattern EXTENDED_ELIGIBILITY_RANGE_PATTERN =
+        Pattern.compile('(?i)(\\d+)\\s*-\\s*(\\d+)\\s*k');
+
+    private class SurchargeMatrixRule {
+        public String surchargeName;
+        public String coverageName;
+        public String rateClassList;
+        public Decimal minVehicleMiles;
+        public Decimal maxVehicleMiles;
+        public Decimal minTermMonths;
+        public Decimal maxTermMonths;
+        public Decimal minTermMiles;
+        public Decimal maxTermMiles;
+        public Decimal minVehicleAge;
+        public Decimal maxVehicleAge;
+        public Decimal tierLow;
+        public Decimal tierHigh;
+        public Boolean hasTierRange = false;
+    }
+
     public static void populateSurchargeSetDetails(Map<String,Object> input, Map<String,Object> outMap, Map<String,Object> options) {
-        String brType;
-        Map<String, Object> parameter = new Map<String, Object>();
-        List<Map<String, Object>> parameters = new List<Map<String, Object>>();
         Map<String, Map<String, Object>> vinDetails = new Map<String, Map<String, Object>>();
         List<String> vinNumbers = new List<String>();
-        String coverageLevel;
         try {
             Map<Id,Coverage_Level__c> coverageLevelMap = new Map<Id,Coverage_Level__c>();
             Set<Id> coverageLevelIdSet = new Set<Id> ();
-            
+
+            if (options == null || options.get('contract') == null) {
+                return;
+            }
+
             //populating coverage level and vin into list variables
             Map<String, Object> contractMap = (Map<String, Object>) options.get('contract');
             if(contractMap.get('Coverage_Level__Id') !=null){
@@ -362,87 +386,34 @@ global class ReRateUtility implements Callable {
             }
             if(contractMap.get('VIN__c') != NULL) {
                 vinNumbers.add(String.valueOf(contractMap.get('VIN__c')));
-            }            
-            
+            }
+
             //querying coverage level records to populate Name field in parameters map
             if(coverageLevelIdSet != NULL && !coverageLevelIdSet.isEmpty()){
                 coverageLevelMap = new Map<Id, Coverage_Level__c>([Select Id, Name from Coverage_Level__c WHERE ID IN  : coverageLevelIdSet]);
             }
-            //Added for MTR3-57
-            String combinedSurcharges = '';
-            //-
+
+            String coverageLevelName = '';
+            if (contractMap.get('Coverage_Level__Id') != null &&
+                coverageLevelMap.containsKey((Id) contractMap.get('Coverage_Level__Id'))) {
+                coverageLevelName = coverageLevelMap.get((Id) contractMap.get('Coverage_Level__Id')).Name;
+            } else if (contractMap.get('Coverage_Name') != null) {
+                coverageLevelName = String.valueOf(contractMap.get('Coverage_Name'));
+            }
+
+            List<String> surchargeList = new List<String>();
+
             if(!vinNumbers.isEmpty()) {
                 Map<String, String> driveTrainMapper = UtilityClass.getDriveTrainValue();
-                vinDetails = VinUtility.getVinDetails(vinNumbers); 
+                vinDetails = VinUtility.getVinDetails(vinNumbers);
                 system.debug('VinDetails:' +vinDetails);
                 system.debug('Vinnumbers:' +String.valueOf(contractMap.get('VIN__c')));
-                if(vinDetails.size() > 0) {
-                    
+                if(vinDetails != null && vinDetails.size() > 0) {
                     String vin = String.valueOf(contractMap.get('VIN__c'));
-                    //String combinedSurcharges = '';
-                    //getting all the surcharge names as per the rules mentioned in MRT-393
-                   /* String squishVin = VinUtility.createSquishVIN(vin);
-                    if(vinDetails.containsKey(squishVin)) { 
-                        if(vinDetails.get(squishVin).containsKey('mdl_yr__c') && String.valueOf(vinDetails.get(squishVin).get('mdl_yr__c')) != null) {
-                            contractMap.put('Vehicle_Year__c', String.valueOf(vinDetails.get(squishVin).get('mdl_yr__c')));
-                        }
-                        if(vinDetails.get(squishVin).containsKey('mak_nm__c') && String.valueOf(vinDetails.get(squishVin).get('mak_nm__c')) != null) {
-                            contractMap.put('Vehicle_Make' , String.valueOf(vinDetails.get(squishVin).get('mak_nm__c')));
-                        }
-                        if(vinDetails.get(squishVin).containsKey('mdl_desc__c') && String.valueOf(vinDetails.get(squishVin).get('mdl_desc__c')) != null) {
-                            contractMap.put('Vehicle_Model__c', String.valueOf(vinDetails.get(squishVin).get('mdl_desc__c')));
-                        }
-                        
-                        if(vinDetails.get(squishVin).containsKey('trk_tng_rat_cd__c') &&
-                        vinDetails.get(squishVin).get('trk_tng_rat_cd__c') != null) {
-                            if(Boolean.valueOf(vinDetails.get(squishVin).get('trk_tng_rat_cd__c'))) {
-                                combinedSurcharges += '1-Ton;';
-                                contractMap.put('is_OverOneTon__c', true);
-                            }
-                        }
-                        if(vinDetails.get(squishVin).containsKey('eng_fuel_desc__c') && vinDetails.get(squishVin).get('eng_fuel_desc__c') == 'Diesel') {
-                            combinedSurcharges += 'Diesel;';
-                            contractMap.put('is_Diesel__c', true);
-                        }
-                        if(vinDetails.get(squishVin).containsKey('eng_asp_trbl_chgr_cd__c') &&
-                        vinDetails.get(squishVin).get('eng_asp_trbl_chgr_cd__c') != null) {
-                            if(Boolean.valueOf(vinDetails.get(squishVin).get('eng_asp_trbl_chgr_cd__c'))) {
-                                combinedSurcharges += 'Turbo;';
-                                contractMap.put('is_Turbo__c', true);
-                            }
-                        }
-                        if(vinDetails.get(squishVin).containsKey('drv_typ_cd__c')) {
-                            String driveTrain = (String) vinDetails.get(squishVin).get('drv_typ_cd__c');
-                            String driveTrainVal = driveTrainMapper.get(driveTrain);
-                            if(driveTrainVal == '4WD' || driveTrainVal == '4FD' || driveTrainVal == '4RD') {
-                                combinedSurcharges += '4WD;';
-                                contractMap.put('Drivetrain__c', '4WD');
-                            }
-                            if(driveTrainVal == '4AWD' || driveTrainVal == 'AWD') {
-                                combinedSurcharges += 'AWD;';
-                                contractMap.put('Drivetrain__c', 'AWD');
-                            }
-                        }
-                        if(vinDetails.get(squishVin).containsKey('TRIM_DESC__c') && vinDetails.get(squishVin).get('TRIM_DESC__c') != null) {
-                            contractMap.put('Trim__c', (String) vinDetails.get(squishVin).get('TRIM_DESC__c'));
-                        }
-                        if(vinDetails.get(squishVin).containsKey('eng_asp_sup_chgr_cd__c') &&
-                        vinDetails.get(squishVin).get('eng_asp_sup_chgr_cd__c') != null) {
-                            if(Boolean.valueOf(vinDetails.get(squishVin).get('eng_asp_sup_chgr_cd__c'))) {
-                                combinedSurcharges += 'Supercharger;';
-                                contractMap.put('is_Supercharged__c', true);
-                            }
-                        }
-                        if(vinDetails.get(squishVin).containsKey('BODY_STYLE_DESC__c') &&
-                        String.valueOf(vinDetails.get(squishVin).get('BODY_STYLE_DESC__c')) != null) {
-                            contractMap.put('Body_Style__c', String.valueOf(vinDetails.get(squishVin).get('BODY_STYLE_DESC__c')));
-                        }
-                    } */
-                    
                     List<String> squishVinList = VinUtility.createAllSquishVINs(vin);
-                    
+
                     for (String squishVin : squishVinList) {
-                        if (vinDetails.containsKey(squishVin)) { 
+                        if (vinDetails.containsKey(squishVin)) {
                             if (vinDetails.get(squishVin).containsKey('mdl_yr__c') && String.valueOf(vinDetails.get(squishVin).get('mdl_yr__c')) != null) {
                                 contractMap.put('Vehicle_Year__c', String.valueOf(vinDetails.get(squishVin).get('mdl_yr__c')));
                             }
@@ -452,169 +423,162 @@ global class ReRateUtility implements Callable {
                             if (vinDetails.get(squishVin).containsKey('mdl_desc__c') && String.valueOf(vinDetails.get(squishVin).get('mdl_desc__c')) != null) {
                                 contractMap.put('Vehicle_Model__c', String.valueOf(vinDetails.get(squishVin).get('mdl_desc__c')));
                             }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('trk_tng_rat_cd__c') &&
                                 vinDetails.get(squishVin).get('trk_tng_rat_cd__c') != null) {
                                     if (Boolean.valueOf(vinDetails.get(squishVin).get('trk_tng_rat_cd__c'))) {
-                                        combinedSurcharges += '1-Ton;';
+                                        surchargeList.add('1-Ton');
                                         contractMap.put('is_OverOneTon__c', true);
                                     }
                                 }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('eng_fuel_desc__c') &&
                                 vinDetails.get(squishVin).get('eng_fuel_desc__c') == 'Diesel') {
-                                    combinedSurcharges += 'Diesel;';
+                                    surchargeList.add('Diesel');
                                     contractMap.put('is_Diesel__c', true);
                                 }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('eng_asp_trbl_chgr_cd__c') &&
                                 vinDetails.get(squishVin).get('eng_asp_trbl_chgr_cd__c') != null) {
                                     if (Boolean.valueOf(vinDetails.get(squishVin).get('eng_asp_trbl_chgr_cd__c'))) {
-                                        combinedSurcharges += 'Turbo;';
+                                        surchargeList.add('Turbo');
                                         contractMap.put('is_Turbo__c', true);
                                     }
                                 }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('drv_typ_cd__c')) {
                                 String driveTrain = (String) vinDetails.get(squishVin).get('drv_typ_cd__c');
                                 String driveTrainVal = driveTrainMapper.get(driveTrain);
                                 if (driveTrainVal == '4WD' || driveTrainVal == '4FD' || driveTrainVal == '4RD') {
-                                    combinedSurcharges += '4WD;';
+                                    surchargeList.add('4WD');
                                     contractMap.put('Drivetrain__c', '4WD');
                                 }
                                 if (driveTrainVal == '4AWD' || driveTrainVal == 'AWD') {
-                                    combinedSurcharges += 'AWD;';
+                                    surchargeList.add('AWD');
                                     contractMap.put('Drivetrain__c', 'AWD');
                                 }
                             }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('TRIM_DESC__c') &&
                                 vinDetails.get(squishVin).get('TRIM_DESC__c') != null) {
                                     contractMap.put('Trim__c', (String) vinDetails.get(squishVin).get('TRIM_DESC__c'));
                                 }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('eng_asp_sup_chgr_cd__c') &&
                                 vinDetails.get(squishVin).get('eng_asp_sup_chgr_cd__c') != null) {
                                     if (Boolean.valueOf(vinDetails.get(squishVin).get('eng_asp_sup_chgr_cd__c'))) {
-                                        combinedSurcharges += 'Supercharger;';
+                                        surchargeList.add('Supercharger');
                                         contractMap.put('is_Supercharged__c', true);
                                     }
                                 }
-                            
+
                             if (vinDetails.get(squishVin).containsKey('BODY_STYLE_DESC__c') &&
                                 String.valueOf(vinDetails.get(squishVin).get('BODY_STYLE_DESC__c')) != null) {
                                     contractMap.put('Body_Style__c', String.valueOf(vinDetails.get(squishVin).get('BODY_STYLE_DESC__c')));
                                 }
-                            
+
                             // Once a match is found, no need to continue looping further VIN patterns
                             break;
                         }
-                    } 
+                    }
+                }
+            }
 
-                    
-                    //populating combinedSurcharges for Extended miles
-                    if(contractMap.get('Sale_Mileage') != null) {
-                        if(Integer.valueOf(contractMap.get('Sale_Mileage')) >= 5000 && Integer.valueOf(contractMap.get('Sale_Mileage')) <= 12000) {
-                            combinedSurcharges += 'Extended Eligibility 5-12k;';
-                        }
-                        if(Integer.valueOf(contractMap.get('Sale_Mileage')) > 12000 && Integer.valueOf(contractMap.get('Sale_Mileage')) <= 24000) {
-                            combinedSurcharges += 'Extended Eligibility 12-24k;';
-                        }
-                        if(Integer.valueOf(contractMap.get('Sale_Mileage')) > 24000 && Integer.valueOf(contractMap.get('Sale_Mileage')) <= 35000) {
-                            combinedSurcharges += 'Extended Eligibility 24-35k;';
-                        }
-                        if(Integer.valueOf(contractMap.get('Sale_Mileage')) > 35000 && Integer.valueOf(contractMap.get('Sale_Mileage')) <= 50000) {
-                            combinedSurcharges += 'Extended Eligibility 35-50k;';
-                        }
-                        if(Integer.valueOf(contractMap.get('Sale_Mileage')) > 50000 && Integer.valueOf(contractMap.get('Sale_Mileage')) <= 70000) {
-                            combinedSurcharges += 'Extended Eligibility 50-70k;';
-                        }
+            Date effectiveSaleDate = parseSaleDate(options.get('Sale_Date'));
+
+            // Evaluate Extended Eligibility surcharges only when an applicable Surcharge Set is in effect
+            List<String> extendedSurcharges = resolveApplicableExtendedEligibilitySurcharges(
+                contractMap,
+                coverageLevelName,
+                effectiveSaleDate
+            );
+            for (String extSurcharge : extendedSurcharges) {
+                if (String.isNotBlank(extSurcharge) && !surchargeList.contains(extSurcharge)) {
+                    surchargeList.add(extSurcharge);
+                }
+            }
+
+            if(String.valueOf(contractMap.get('Product__c')) == 'Health CAR') {
+                surchargeList.add('All Classes Surcharge');
+            }
+
+            Boolean hasApplicableSurcharges = !surchargeList.isEmpty();
+            String combinedSurcharges = hasApplicableSurcharges ? String.join(surchargeList, ';') : '';
+            Decimal surchargeCost = 0.0;
+
+            // Preserve existing callout behavior when surcharges exist (or when VIN decoded and non-Extended surcharges exist)
+            if (hasApplicableSurcharges) {
+                //looping over surcharges applicable for particular contract and calling expression set API
+                for(String surcharge : surchargeList) {
+                    if (String.isBlank(surcharge)) {
+                        continue;
                     }
-                    if(String.valueOf(contractMap.get('Product__c')) == 'Health CAR') {
-                        combinedSurcharges += 'All Classes Surcharge;';
+                    Map<String, Object> parameter = new Map<String, Object>();
+                    List<Map<String, Object>> parameters = new List<Map<String, Object>>();
+                    parameter.put('SurchargeNameInput', surcharge);
+                    if (String.isNotBlank(coverageLevelName)) {
+                        parameter.put('CoverageNameInput', coverageLevelName);
                     }
-                    if(!String.isEmpty(combinedSurcharges)) {
-                        combinedSurcharges = combinedSurcharges.Substring(0, combinedSurcharges.length()-1);
+                    parameter.put('MinTermMonthsInput', contractMap.get('Term_Months'));
+                    parameter.put('MinTermMilesInput', contractMap.get('Term_Miles'));
+                    parameter.put('MinVehicleMilesInput', contractMap.get('Sale_Mileage'));
+                    if(contractMap.get('Vehicle_Year__c') != NULL && String.isNotBlank(String.valueOf(contractMap.get('Vehicle_Year__c')))){
+                        parameter.put('MinVehicleAgeInput', System.Today().Year()-Integer.valueOf(String.valueOf(contractMap.get('Vehicle_Year__c'))));
                     }
-                    Decimal surchargeCost = 0;
-                    List<String> surcharges = combinedSurcharges.split(';');
-                    
-                    //looping over surcharges applicable for particular contract and calling expression set API
-                    for(String surcharge : surcharges) {
-                        //Added for MRT3-57
-                        parameter = new Map<String, Object>();
-                        parameters = new List<Map<String, Object>>();
-                        //--
-                        parameter.put('SurchargeNameInput', surcharge);
-                        parameter.put('CoverageNameInput', coverageLevelMap.get((Id)contractMap.get('Coverage_Level__Id') ).Name);
-                        parameter.put('MinTermMonthsInput', contractMap.get('Term_Months'));
-                        parameter.put('MinTermMilesInput', contractMap.get('Term_Miles'));
-                        parameter.put('MinVehicleMilesInput', contractMap.get('Sale_Mileage'));
-                        if(contractMap.get('Vehicle_Year__c') != NULL){
-                            parameter.put('MinVehicleAgeInput', System.Today().Year()-Integer.valueOf(contractMap.get('Vehicle_Year__c')));
-                        }
-                        parameter.put('RateClassListInput', contractMap.get('Class__c'));
-                        parameter.put('SurchargeSetsInput', contractMap.get('Surcharge_Set__c'));
-                        parameters.add(parameter);
-                        //Added System.debug to test
-                        System.debug(LoggingLevel.ERROR, 'RERATE SURCHARGE INPUT: ' + JSON.serialize(parameter));
-                        //--
-                        String jsonStringRateSets = BREServiceHandlerBulkified.runBRCallout(parameters,Date.valueOf(String.valueOf(options.get('Sale_Date'))),'Surcharge_Sets', UtilityClass.BR_TYPE_EX, UtilityClass.IS_INTERNAL_CALL);
-                        //Added System.debug to test
-                        System.debug(LoggingLevel.ERROR, 'RERATE SURCHARGE OUTPUT: ' + jsonStringRateSets);
-                        //--
-                        Map<String, Object> jsonMapRateSets = (Map<String, Object>) JSON.deserializeUntyped(jsonStringRateSets);
-                        List<Object> outputsSurchargeSets = (List<Object>) jsonMapRateSets.get('outputs');
-                        if (outputsSurchargeSets != null && !outputsSurchargeSets.isEmpty()) {
-                            Map<String, Object> firstOutput = (Map<String, Object>) outputsSurchargeSets.get(0);
-                            if (firstOutput != null) {
-                                Map<String, Object> results = (Map<String, Object>) firstOutput.get('results');
-                                if(results == null){
-                                    contractMap.put('MaxTermMonths__c', 0);
-                                    contractMap.put('MaxVehicleMilesOutput__c',0);
-                                    contractMap.put('MaxAge__c', 0);
-                                    contractMap.put('MaxTermMilesOutput__c', 0);
-                                    contractMap.put('Premium_Tax_Old__c', 0);
-                                    contractMap.put('Surcharge_Cost__c', 0);
-                                    contractMap.put('Surcharges__c', 0);
+                    parameter.put('RateClassListInput', contractMap.get('Class__c'));
+                    parameter.put('SurchargeSetsInput', contractMap.get('Surcharge_Set__c'));
+                    parameters.add(parameter);
+
+                    String jsonStringRateSets = BREServiceHandlerBulkified.runBRCallout(
+                        parameters,
+                        effectiveSaleDate,
+                        'Surcharge_Sets',
+                        UtilityClass.BR_TYPE_EX,
+                        UtilityClass.IS_INTERNAL_CALL
+                    );
+                    if (String.isBlank(jsonStringRateSets)) {
+                        continue;
+                    }
+                    Map<String, Object> jsonMapRateSets = (Map<String, Object>) JSON.deserializeUntyped(jsonStringRateSets);
+                    if (jsonMapRateSets == null) {
+                        continue;
+                    }
+                    List<Object> outputsSurchargeSets = (List<Object>) jsonMapRateSets.get('outputs');
+                    if (outputsSurchargeSets != null && !outputsSurchargeSets.isEmpty()) {
+                        Map<String, Object> firstOutput = (Map<String, Object>) outputsSurchargeSets.get(0);
+                        if (firstOutput != null) {
+                            Map<String, Object> results = (Map<String, Object>) firstOutput.get('results');
+                            //if result is returned, populating contract fields
+                            if (results != null && !results.isEmpty()) {
+                                if(results.containsKey('SurchargeCostOutput') && results.get('SurchargeCostOutput') != null){
+                                    surchargeCost += toDecimal(results.get('SurchargeCostOutput'));
                                 }
-                                
-                                //if result is returned, populating contract fields
-                                if (results != null) {
-                                    if(results.containsKey('SurchargeCostOutput')){
-                                        surchargeCost += (Decimal) results.get('SurchargeCostOutput');
-                                    } 
-                                    if(results.containsKey('MaxTermMonthsOutput')){
-                                        contractMap.put('MaxTermMonths__c', (Decimal) results.get('MaxTermMonthsOutput'));
-                                    }
-                                    if(results.containsKey('MaxTermMilesOutput')){
-                                        contractMap.put('MaxTermMilesOutput__c', (Decimal) results.get('MaxTermMilesOutput'));
-                                    }
-                                    if(results.containsKey('MaxVehicleMilesOutput') ){
-                                        contractMap.put('MaxVehicleMilesOutput__c', (Decimal) results.get('MaxVehicleMilesOutput'));
-                                    }
-                                    if(results.containsKey('MaxVehicleAgeOutput')){
-                                        contractMap.put('MaxAge__c', (Decimal) results.get('MaxVehicleAgeOutput'));
-                                    }
-                                    if(results.containsKey('PremiumTaxOutput') && contractMap.get('Premium_Tax_Old__c') != NULL){
-                                        contractMap.put('Premium_Tax_Old__c',  (Decimal) contractMap.get('Premium_Tax_Old__c') + (Decimal) results.get('PremiumTaxOutput'));
-                                    }
+                                if(results.containsKey('MaxTermMonthsOutput') && results.get('MaxTermMonthsOutput') != null){
+                                    contractMap.put('MaxTermMonths__c', toDecimal(results.get('MaxTermMonthsOutput')));
+                                }
+                                if(results.containsKey('MaxTermMilesOutput') && results.get('MaxTermMilesOutput') != null){
+                                    contractMap.put('MaxTermMilesOutput__c', toDecimal(results.get('MaxTermMilesOutput')));
+                                }
+                                if(results.containsKey('MaxVehicleMilesOutput') && results.get('MaxVehicleMilesOutput') != null){
+                                    contractMap.put('MaxVehicleMilesOutput__c', toDecimal(results.get('MaxVehicleMilesOutput')));
+                                }
+                                if(results.containsKey('MaxVehicleAgeOutput') && results.get('MaxVehicleAgeOutput') != null){
+                                    contractMap.put('MaxAge__c', toDecimal(results.get('MaxVehicleAgeOutput')));
+                                }
+                                if(results.containsKey('PremiumTaxOutput') && results.get('PremiumTaxOutput') != null && contractMap.get('Premium_Tax_Old__c') != NULL){
+                                    contractMap.put('Premium_Tax_Old__c', toDecimal(contractMap.get('Premium_Tax_Old__c')) + toDecimal(results.get('PremiumTaxOutput')));
                                 }
                             }
                         }
                     }
-                    //populating combined surcharge cost for all surachrges related to a contract into field
-                    contractMap.put('Surcharge_Cost__c', surchargeCost);
-                    if(combinedSurcharges != NULL){
-                        contractMap.put('Surcharges__c', combinedSurcharges);
-                    }  
-                    else{
-                        contractMap.put('Surcharges__c', '');
-                    }  
                 }
-                
-                outMap.put('Contract', contractMap);
             }
+
+            //populating combined surcharge cost and names for all surcharges related to a contract
+            contractMap.put('Surcharge_Cost__c', surchargeCost);
+            contractMap.put('Surcharges__c', combinedSurcharges);
+
+            outMap.put('Contract', contractMap);
         }
         catch(Exception e) {
             QDX_LOG.error('Message*****'+e.getMessage()+'@@@@@@@@@@Line Number*******'+e.getLineNumber());
@@ -622,6 +586,312 @@ global class ReRateUtility implements Callable {
         finally {
             QDX_Log.publish();
         }
+    }
+
+    /**
+     * Evaluates the entered Sale Odometer value against the configured Surcharge Set's
+     * Extended Eligibility rules when a relevant Surcharge Set is in effect.
+     */
+    private static List<String> resolveApplicableExtendedEligibilitySurcharges(
+        Map<String, Object> contractMap,
+        String coverageLevelName,
+        Date saleDate
+    ) {
+        List<String> matchedSurcharges = new List<String>();
+        if (contractMap == null) {
+            return matchedSurcharges;
+        }
+
+        String surchargeSet = contractMap.get('Surcharge_Set__c') != null
+            ? String.valueOf(contractMap.get('Surcharge_Set__c')).trim()
+            : '';
+        if (String.isBlank(surchargeSet) ||
+            surchargeSet.equalsIgnoreCase('N/A') ||
+            surchargeSet.equalsIgnoreCase('None')) {
+            return matchedSurcharges;
+        }
+
+        Decimal saleMileage = toDecimalNullable(contractMap.get('Sale_Mileage'));
+        if (saleMileage == null) {
+            return matchedSurcharges;
+        }
+
+        String matrixName = resolveSurchargeMatrixName(surchargeSet, coverageLevelName);
+        if (String.isBlank(matrixName)) {
+            return matchedSurcharges;
+        }
+
+        List<SurchargeMatrixRule> rules = loadSurchargeMatrixRules(matrixName, saleDate);
+        if (rules.isEmpty()) {
+            return matchedSurcharges;
+        }
+
+        List<SurchargeMatrixRule> extendedRules = new List<SurchargeMatrixRule>();
+        Set<Decimal> tierHighSet = new Set<Decimal>();
+        for (SurchargeMatrixRule rule : rules) {
+            if (String.isNotBlank(rule.surchargeName) &&
+                rule.surchargeName.toLowerCase().contains('extended eligibility')) {
+                extendedRules.add(rule);
+                if (rule.hasTierRange && rule.tierHigh != null) {
+                    tierHighSet.add(rule.tierHigh);
+                }
+            }
+        }
+
+        if (extendedRules.isEmpty()) {
+            return matchedSurcharges;
+        }
+
+        String rateClass = contractMap.get('Class__c') != null
+            ? String.valueOf(contractMap.get('Class__c')).trim()
+            : '';
+        Decimal termMonths = toDecimalNullable(contractMap.get('Term_Months'));
+        Decimal termMiles = toDecimalNullable(contractMap.get('Term_Miles'));
+        Integer vehicleAge = null;
+        if (contractMap.get('Vehicle_Year__c') != null &&
+            String.isNotBlank(String.valueOf(contractMap.get('Vehicle_Year__c')))) {
+            try {
+                vehicleAge = System.Today().Year() - Integer.valueOf(String.valueOf(contractMap.get('Vehicle_Year__c')).trim());
+            } catch (Exception ex) {
+                vehicleAge = null;
+            }
+        }
+
+        Set<String> seenSurcharges = new Set<String>();
+        for (SurchargeMatrixRule rule : extendedRules) {
+            if (String.isNotBlank(rule.coverageName) &&
+                String.isNotBlank(coverageLevelName) &&
+                !rule.coverageName.equalsIgnoreCase(coverageLevelName.trim())) {
+                continue;
+            }
+            if (String.isNotBlank(rule.rateClassList) &&
+                String.isNotBlank(rateClass) &&
+                !rule.rateClassList.equalsIgnoreCase(rateClass)) {
+                continue;
+            }
+            if (termMonths != null) {
+                if (rule.minTermMonths != null && termMonths < rule.minTermMonths) continue;
+                if (rule.maxTermMonths != null && termMonths > rule.maxTermMonths) continue;
+            }
+            if (termMiles != null) {
+                if (rule.minTermMiles != null && termMiles < rule.minTermMiles) continue;
+                if (rule.maxTermMiles != null && termMiles > rule.maxTermMiles) continue;
+            }
+            if (vehicleAge != null) {
+                if (rule.minVehicleAge != null && vehicleAge < rule.minVehicleAge) continue;
+                if (rule.maxVehicleAge != null && vehicleAge > rule.maxVehicleAge) continue;
+            }
+            if (rule.minVehicleMiles != null && saleMileage < rule.minVehicleMiles) {
+                continue;
+            }
+            if (rule.maxVehicleMiles != null && saleMileage > rule.maxVehicleMiles) {
+                continue;
+            }
+            if (rule.hasTierRange) {
+                if (tierHighSet.contains(rule.tierLow)) {
+                    if (saleMileage <= rule.tierLow) continue;
+                } else {
+                    if (saleMileage < rule.tierLow) continue;
+                }
+                if (saleMileage > rule.tierHigh) continue;
+            }
+
+            String normalizedKey = rule.surchargeName.toLowerCase();
+            if (!seenSurcharges.contains(normalizedKey)) {
+                seenSurcharges.add(normalizedKey);
+                matchedSurcharges.add(rule.surchargeName);
+            }
+        }
+
+        return matchedSurcharges;
+    }
+
+    private static String resolveSurchargeMatrixName(String surchargeSet, String coverageLevelName) {
+        if (String.isBlank(surchargeSet)) {
+            return null;
+        }
+        String cleanSet = surchargeSet.trim();
+        String cleanCov = String.isNotBlank(coverageLevelName) ? coverageLevelName.trim() : '';
+
+        for (DecisionMatrixMapping__mdt mdt : DecisionMatrixMapping__mdt.getAll().values()) {
+            if (mdt.Table_Name__c != null &&
+                mdt.Table_Name__c.trim().equalsIgnoreCase(cleanSet) &&
+                String.isNotBlank(cleanCov) &&
+                String.isNotBlank(mdt.Coverage_Level__c) &&
+                mdt.Coverage_Level__c.trim().equalsIgnoreCase(cleanCov)) {
+                return mdt.Decision_Matrix_Name__c;
+            }
+        }
+
+        for (DecisionMatrixMapping__mdt mdt : DecisionMatrixMapping__mdt.getAll().values()) {
+            if (mdt.Table_Name__c != null &&
+                mdt.Table_Name__c.trim().equalsIgnoreCase(cleanSet) &&
+                String.isBlank(mdt.Coverage_Level__c)) {
+                return mdt.Decision_Matrix_Name__c;
+            }
+        }
+
+        if (String.isNotBlank(cleanCov)) {
+            String combined = cleanSet + '_' + cleanCov;
+            combined = combined
+                .replaceAll(' - ', '_')
+                .replaceAll('-', '_')
+                .replaceAll(' ', '_')
+                .replaceAll('\\(', '')
+                .replaceAll('\\)', '')
+                .replaceAll('\\.', '_');
+            return combined.replaceAll('_+', '_');
+        }
+        return null;
+    }
+
+    private static List<SurchargeMatrixRule> loadSurchargeMatrixRules(String matrixName, Date saleDate) {
+        List<SurchargeMatrixRule> parsedRules = new List<SurchargeMatrixRule>();
+        if (String.isBlank(matrixName)) {
+            return parsedRules;
+        }
+
+        if (Test.isRunningTest() && testSurchargeMatrixRowsByName != null) {
+            List<Map<String, String>> testRows = testSurchargeMatrixRowsByName.get(matrixName);
+            if (testRows == null) {
+                testRows = testSurchargeMatrixRowsByName.get(matrixName.toLowerCase());
+            }
+            if (testRows != null) {
+                for (Map<String, String> row : testRows) {
+                    SurchargeMatrixRule rule = parseSurchargeMatrixRule(row.get('InputData'), row.get('OutputData'));
+                    if (rule != null) {
+                        parsedRules.add(rule);
+                    }
+                }
+                return parsedRules;
+            }
+        }
+
+        Datetime targetDate = saleDate != null
+            ? Datetime.newInstance(saleDate.year(), saleDate.month(), saleDate.day())
+            : Datetime.now();
+        Datetime effectiveDate = BREServiceHandlerBulkified.getEffectiveStartDate(
+            matrixName,
+            UtilityClass.BR_TYPE_DM,
+            targetDate
+        );
+
+        List<CalculationMatrixVersion> versions = [
+            SELECT Id, StartDateTime, EndDateTime
+            FROM CalculationMatrixVersion
+            WHERE (CalculationMatrix.Name = :matrixName OR CalculationMatrix.UniqueName = :matrixName)
+            AND IsEnabled = true
+            ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+        ];
+        if (versions.isEmpty()) {
+            return parsedRules;
+        }
+
+        Id activeVersionId = null;
+        for (CalculationMatrixVersion v : versions) {
+            if (v.StartDateTime <= effectiveDate && (v.EndDateTime == null || v.EndDateTime >= effectiveDate)) {
+                activeVersionId = v.Id;
+                break;
+            }
+        }
+        if (activeVersionId == null) {
+            activeVersionId = versions[0].Id;
+        }
+
+        for (CalculationMatrixRow row : [
+            SELECT InputData, OutputData
+            FROM CalculationMatrixRow
+            WHERE CalculationMatrixVersionId = :activeVersionId
+        ]) {
+            SurchargeMatrixRule rule = parseSurchargeMatrixRule(row.InputData, row.OutputData);
+            if (rule != null) {
+                parsedRules.add(rule);
+            }
+        }
+
+        return parsedRules;
+    }
+
+    private static SurchargeMatrixRule parseSurchargeMatrixRule(String rawInput, String rawOutput) {
+        if (String.isBlank(rawInput)) {
+            return null;
+        }
+        Map<String, Object> inputMap = (Map<String, Object>) JSON.deserializeUntyped(rawInput);
+        Map<String, Object> outputMap = String.isNotBlank(rawOutput)
+            ? (Map<String, Object>) JSON.deserializeUntyped(rawOutput)
+            : new Map<String, Object>();
+
+        SurchargeMatrixRule rule = new SurchargeMatrixRule();
+        rule.surchargeName = inputMap.get('SurchargeName') != null
+            ? String.valueOf(inputMap.get('SurchargeName')).trim()
+            : '';
+        rule.coverageName = inputMap.get('CoverageName') != null
+            ? String.valueOf(inputMap.get('CoverageName')).trim()
+            : '';
+        rule.rateClassList = inputMap.get('RateClassList') != null
+            ? String.valueOf(inputMap.get('RateClassList')).trim()
+            : '';
+        rule.minVehicleMiles = toDecimalNullable(inputMap.get('MinVehicleMiles'));
+        rule.maxVehicleMiles = toDecimalNullable(outputMap.get('MaxVehicleMiles'));
+        rule.minTermMonths = toDecimalNullable(inputMap.get('MinTermMonths'));
+        rule.maxTermMonths = toDecimalNullable(outputMap.get('MaxTermMonths'));
+        rule.minTermMiles = toDecimalNullable(inputMap.get('MinTermMiles'));
+        rule.maxTermMiles = toDecimalNullable(outputMap.get('MaxTermMiles'));
+        rule.minVehicleAge = toDecimalNullable(inputMap.get('MinVehicleAge'));
+        rule.maxVehicleAge = toDecimalNullable(outputMap.get('MaxVehicleAge'));
+
+        if (String.isNotBlank(rule.surchargeName)) {
+            Matcher m = EXTENDED_ELIGIBILITY_RANGE_PATTERN.matcher(rule.surchargeName);
+            if (m.find()) {
+                rule.hasTierRange = true;
+                rule.tierLow = Decimal.valueOf(m.group(1)) * 1000;
+                rule.tierHigh = Decimal.valueOf(m.group(2)) * 1000;
+            }
+        }
+        return rule;
+    }
+
+    private static Date parseSaleDate(Object saleDateObj) {
+        if (saleDateObj == null) {
+            return Date.today();
+        }
+        if (saleDateObj instanceof Date) {
+            return (Date) saleDateObj;
+        }
+        if (saleDateObj instanceof Datetime) {
+            return ((Datetime) saleDateObj).date();
+        }
+        String raw = String.valueOf(saleDateObj).trim();
+        if (String.isBlank(raw)) {
+            return Date.today();
+        }
+        if (raw.length() >= 10) {
+            try {
+                return Date.valueOf(raw.substring(0, 10));
+            } catch (Exception ex) {
+                // fall through
+            }
+        }
+        return Date.valueOf(raw);
+    }
+
+    private static Decimal toDecimal(Object val) {
+        Decimal parsed = toDecimalNullable(val);
+        return parsed != null ? parsed : 0.0;
+    }
+
+    private static Decimal toDecimalNullable(Object val) {
+        if (val == null) {
+            return null;
+        }
+        if (val instanceof Decimal) {
+            return (Decimal) val;
+        }
+        String raw = String.valueOf(val).replace('$', '').replace(',', '').trim();
+        if (String.isBlank(raw) || raw.equalsIgnoreCase('null')) {
+            return null;
+        }
+        return Decimal.valueOf(raw);
     }
     
     public static void populateAllocationCosts(Map<String,Object> input, Map<String,Object> outMap, Map<String,Object> options) {
@@ -761,10 +1031,10 @@ global class ReRateUtility implements Callable {
                                 .withReturnType(FormulaEval.FormulaReturnType.DECIMAL) // Expecting Decimal return type
                                 .withFormula(alloc.Allocation_Amount__c); // Formula expression      
                                 InsurancePolicy insPolicy = new InsurancePolicy();
-                                insPolicy.Reserve__c = contractMap.get('Reserve__c') != NULL ?  (Decimal) contractMap.get('Reserve__c') : 0.0;
-                                insPolicy.Options_Cost__c = ( contractMap.get('Options_Cost__c') != NULL ? (Decimal) contractMap.get('Options_Cost__c') : 0.0); 
-                                insPolicy.Surcharge_Cost__c = ( contractMap.get('Surcharge_Cost__c') != NULL ? (Decimal) contractMap.get('Surcharge_Cost__c') : 0.0 );
-                                insPolicy.Allocation_Expense_Amount__c = ( contractMap.get('Allocation_Expense_Amount__c') != NULL ? (Decimal) contractMap.get('Allocation_Expense_Amount__c'): 0.0 ) ;
+                                insPolicy.Reserve__c = toDecimal(contractMap.get('Reserve__c'));
+                                insPolicy.Options_Cost__c = toDecimal(contractMap.get('Options_Cost__c'));
+                                insPolicy.Surcharge_Cost__c = toDecimal(contractMap.get('Surcharge_Cost__c'));
+                                insPolicy.Allocation_Expense_Amount__c = toDecimal(contractMap.get('Allocation_Expense_Amount__c'));
                                 FormulaEval.FormulaInstance fInstance = formulaInstance.build();
                                 Decimal formulaResult = (Decimal)fInstance.evaluate(insPolicy);         
                                 allocationAmount =  formulaResult;
@@ -798,7 +1068,10 @@ global class ReRateUtility implements Callable {
     
     public static void calculateNewDealerCost(Map<String,Object> input, Map<String,Object> outMap, Map<String,Object> options) {
         Map<String, Object> contractMap = (Map<String, Object>) options.get('contract');
-        Decimal netDealerCost =  (contractMap.get('Reserve__c') != NULL ?  (Decimal) contractMap.get('Reserve__c') : 0.0)   + ( contractMap.get('Options_Cost__c') != NULL ? (Decimal) contractMap.get('Options_Cost__c') : 0.0) + ( contractMap.get('Surcharge_Cost__c') != NULL ? (Decimal) contractMap.get('Surcharge_Cost__c') : 0.0 ) + ( contractMap.get('Projected_Allocation_Cost__c') != NULL ? (Decimal) contractMap.get('Projected_Allocation_Cost__c'): 0.0 ) ;
+        Decimal netDealerCost = toDecimal(contractMap.get('Reserve__c'))
+            + toDecimal(contractMap.get('Options_Cost__c'))
+            + toDecimal(contractMap.get('Surcharge_Cost__c'))
+            + toDecimal(contractMap.get('Projected_Allocation_Cost__c'));
         system.debug('Contract Map is'+ contractMap);
         system.debug('NetDealerCost'+netDealerCost);
         system.debug('Reserve cost'+contractMap.get('Reserve__c'));
@@ -816,16 +1089,8 @@ global class ReRateUtility implements Callable {
     Map<String, Object> outMap,
     Map<String, Object> options
     ) {
-       // Map<String, Object> contractMap =
-       //     (Map<String, Object>) options.get('contract');
-       //updated to this--
-       Map<String, Object> contractMap = null;
-
-        if (options != null && options.get('contract') != null) {
-            contractMap =
-                (Map<String, Object>) options.get('contract');
-        }
-       //--
+        Map<String, Object> contractMap =
+            (Map<String, Object>) options.get('contract');
     
         Object retailCheckboxValue = null;
 
@@ -862,22 +1127,15 @@ global class ReRateUtility implements Callable {
     
             contractMap.put('PremiumAmount', retailCost);
 			*/
-            Decimal previousRetailCost =
-                contractMap.get('PremiumAmount') != null
-                ? (Decimal) contractMap.get('PremiumAmount')
-                : 0;
+            Decimal previousRetailCost = toDecimal(contractMap.get('PremiumAmount'));
 
             System.debug('@@@DEBUG:: previousRetailCost' + previousRetailCost);
             
             Decimal recalculatedCost =
-                (contractMap.get('Reserve__c') != null
-                    ? (Decimal) contractMap.get('Reserve__c') : 0)
-                + (contractMap.get('Options_Cost__c') != null
-                    ? (Decimal) contractMap.get('Options_Cost__c') : 0)
-                + (contractMap.get('Surcharge_Cost__c') != null
-                    ? (Decimal) contractMap.get('Surcharge_Cost__c') : 0)
-                + (contractMap.get('Projected_Allocation_Cost__c') != null
-                    ? (Decimal) contractMap.get('Projected_Allocation_Cost__c') : 0);
+                toDecimal(contractMap.get('Reserve__c'))
+                + toDecimal(contractMap.get('Options_Cost__c'))
+                + toDecimal(contractMap.get('Surcharge_Cost__c'))
+                + toDecimal(contractMap.get('Projected_Allocation_Cost__c'));
 
             System.debug('@@@DEBUG:: recalculatedCost' + recalculatedCost);
             
@@ -886,13 +1144,7 @@ global class ReRateUtility implements Callable {
             contractMap.put('PremiumAmount', newRetailCost);
         }
     
-        //outMap.put('Contract', contractMap);
-        // Updated to this--
-        outMap.put(
-            'Contract',
-            contractMap != null ? contractMap : new Map<String, Object>()
-        );
-        //--
+        outMap.put('Contract', contractMap);
     }
     //--
 }

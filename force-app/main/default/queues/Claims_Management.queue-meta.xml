@@ -3,13 +3,6 @@
     <doesIncludeBosses>true</doesIncludeBosses>
     <doesSendEmailToMembers>true</doesSendEmailToMembers>
     <name>Claims Management</name>
-    <queueMembers>
-        <users>
-            <user>adjusterclaimsmanager@yopmail.com</user>
-            <user>acaniglia@marathongroup.com</user>
-            <user>rajibs@dccglobal.in.marathonqa</user>
-        </users>
-    </queueMembers>
     <queueSobject>
         <sobjectType>Claim</sobjectType>
     </queueSobject>

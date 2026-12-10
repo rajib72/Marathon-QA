@@ -13,6 +13,9 @@ private static Quote_Client_Config__mdt clientConfig;
     
     
     @TestVisible private static String testMatrixNameOverride = '';
+    @TestVisible private static Boolean testUseInjectedConfig = false;
+    @TestVisible private static Boolean testPreserveSeededMaps = false;
+    @TestVisible private static Boolean testRunSetup = false;
     
     public class HWValidationException extends Exception {}
     
@@ -37,7 +40,9 @@ private static Quote_Client_Config__mdt clientConfig;
                 return;
             }
             
-          clientConfig = getClientConfig(req.Client);
+            if (!Test.isRunningTest() || !testUseInjectedConfig) {
+                clientConfig = getClientConfig(req.Client);
+            }
 
 if (clientConfig == null) {
    
@@ -50,11 +55,13 @@ if (clientConfig == null) {
 }
              validateClientConfig(clientConfig);
             // Clear previous transaction/test data
-responseMap.clear();
-responseMapList.clear();
-dealerOptionCostsByTerm.clear();
-hwMap.clear();
-stateSetMatrixSet.clear();
+if (!Test.isRunningTest() || !testPreserveSeededMaps) {
+    responseMap.clear();
+    responseMapList.clear();
+    dealerOptionCostsByTerm.clear();
+    hwMap.clear();
+    stateSetMatrixSet.clear();
+}
 
 System.debug('===== CLIENT CONFIG =====');
 System.debug('Client = ' + clientConfig.Client_Name__c);
@@ -70,7 +77,7 @@ System.debug('Default Coverage = ' + clientConfig.Default_Coverage__c);
 System.debug('Default Validation Days = ' + clientConfig.Default_Validation_Days__c);
 System.debug('=========================');
 
-if(!Test.isRunningTest()) {
+if(!Test.isRunningTest() || testRunSetup) {
     setup(req, clientConfig);
 }
             
@@ -337,6 +344,129 @@ q.ValidationDays =
             response.responseBody = Blob.valueOf(responseStr);
         }
     }
+
+
+    //added by Joyita 7.12.26
+
+public static List<HWQuote> getQuotesForInternalRequest(
+    String client,
+    String state,
+    String residenceType,
+    String product,
+    List<String> options
+) {
+    RestRequest oldRequest = RestContext.request;
+    RestResponse oldResponse = RestContext.response;
+
+    try {
+        // Prepare the same request structure used by the REST API.
+        HWRequest requestObj = new HWRequest();
+        requestObj.Client = client;
+        requestObj.OriginalState = state;
+        requestObj.ResidenceType = residenceType;
+
+        RestRequest internalRequest = new RestRequest();
+        internalRequest.requestURI = '/services/apexrest/QuoteRequestServiceHome/';
+        internalRequest.httpMethod = 'POST';
+        internalRequest.requestBody = Blob.valueOf(
+            JSON.serialize(requestObj)
+        );
+
+        RestResponse internalResponse = new RestResponse();
+
+        // Temporarily establish REST context for internal execution.
+        RestContext.request = internalRequest;
+        RestContext.response = internalResponse;
+
+        // Reuse the existing Home Warranty calculation.
+        processQuoteRequest();
+
+        if (internalResponse.responseBody == null) {
+            throw new HWValidationException(
+                'Home Warranty quote processing returned an empty response.'
+            );
+        }
+
+        Map<String, Object> responseData =
+            (Map<String, Object>) JSON.deserializeUntyped(
+                internalResponse.responseBody.toString()
+            );
+
+        Integer statusCode = responseData.get('status') == null
+            ? 400
+            : Integer.valueOf(String.valueOf(responseData.get('status')));
+
+        if (statusCode != 200) {
+            String errorMessage = String.valueOf(
+                responseData.get('error')
+            );
+
+            if ('No quotes available for the requested criteria.'.equalsIgnoreCase(errorMessage)) {
+                return new List<HWQuote>();
+            }
+
+            throw new HWValidationException(errorMessage);
+        }
+
+        List<HWQuote> results = new List<HWQuote>();
+
+        List<Object> rawQuotes =
+            (List<Object>) responseData.get('quotes');
+
+        if (rawQuotes == null) {
+            return results;
+        }
+
+        for (Object rawQuote : rawQuotes) {
+            if (rawQuote == null) {
+                continue;
+            }
+
+            HWQuote quote = (HWQuote) JSON.deserialize(
+                JSON.serialize(rawQuote),
+                HWQuote.class
+            );
+
+            // Apply the requested product filter.
+            if (
+                String.isNotBlank(product) &&
+                (
+                    quote.Product == null ||
+                    !quote.Product.equalsIgnoreCase(product)
+                )
+            ) {
+                continue;
+            }
+
+            results.add(quote);
+        }
+
+        return results;
+
+    } catch (HWValidationException e) {
+        AuraHandledException ex = new AuraHandledException(e.getMessage());
+        ex.setMessage(e.getMessage());
+        throw ex;
+
+    } catch (Exception e) {
+        System.debug(
+            LoggingLevel.ERROR,
+            'Internal Home Warranty quote retrieval failed: ' +
+            e.getMessage() + '\n' + e.getStackTraceString()
+        );
+
+        String errMsg = 'Unable to retrieve Home Warranty quotes: ' + e.getMessage();
+        AuraHandledException ex = new AuraHandledException(errMsg);
+        ex.setMessage(errMsg);
+        throw ex;
+
+    } finally {
+        // Restore the original REST context.
+        RestContext.request = oldRequest;
+        RestContext.response = oldResponse;
+    }
+}
+
     
 public static void setup(
     HWRequest req,
@@ -641,7 +771,7 @@ System.debug('================================');
             DateTime nowDt = System.now();
             
             for(CalculationMatrix matrixRecord : [
-                SELECT Id, UniqueName, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND (EndDateTime = NULL OR EndDateTime > :nowDt) ORDER BY LastModifiedDate DESC LIMIT 1) 
+                SELECT Id, UniqueName, (SELECT Id FROM CalculationMatrixVersions WHERE IsEnabled = TRUE AND (StartDateTime = NULL OR StartDateTime <= :nowDt) AND (EndDateTime = NULL OR EndDateTime > :nowDt) ORDER BY LastModifiedDate DESC LIMIT 1) 
                 FROM CalculationMatrix WHERE UniqueName IN :dealerCodeDetailsMap.keySet()
             ]) {
                 if (!matrixRecord.CalculationMatrixVersions.isEmpty()) {
@@ -749,6 +879,7 @@ System.debug('==============================');
                 (SELECT Id, IsEnabled, EndDateTime 
                  FROM CalculationMatrixVersions 
                  WHERE IsEnabled = TRUE 
+                 AND (StartDateTime = NULL OR StartDateTime <= :nowDt)
                  AND (EndDateTime = NULL OR EndDateTime > :nowDt)
                  ORDER BY LastModifiedDate DESC LIMIT 1)
             FROM CalculationMatrix 
@@ -762,10 +893,19 @@ System.debug('==============================');
         Map<String, List<String>> activeMatrixToDealerCodes = new Map<String, List<String>>();
         for(String dealerCode : dealerCodeToCandidates.keySet()){
             String chosenMatrix;
+            // Prefer an active _OT matrix when multiple mappings exist in DecisionMatrixMapping__mdt
             for(String candidate : dealerCodeToCandidates.get(dealerCode)){
-                if(activeMatrixToVersionId.containsKey(candidate)){
+                if(activeMatrixToVersionId.containsKey(candidate) && candidate.endsWithIgnoreCase('_OT')){
                     chosenMatrix = candidate;
                     break;
+                }
+            }
+            if(chosenMatrix == null){
+                for(String candidate : dealerCodeToCandidates.get(dealerCode)){
+                    if(activeMatrixToVersionId.containsKey(candidate)){
+                        chosenMatrix = candidate;
+                        break;
+                    }
                 }
             }
             if(chosenMatrix != null){
@@ -820,6 +960,7 @@ System.debug('==============================');
                         rateRow.put('RateCode', String.valueOf(output.get('RateCode')));
                         rateRow.put('Commission', String.valueOf(output.get('Commission')));
                         rateRow.put('PremiumTax', String.valueOf(output.get('PremiumTax')));
+                        rateRow.put('ObligorTax', String.valueOf(output.get('ObligorTax')));
                         rateRow.put('Deductible', String.valueOf(input.get('Deductible')));
                         rateRow.put('ExpireType', String.valueOf(input.get('ExpireType')));
                         rateRow.put('TermMiles', String.valueOf(input.get('TermMiles')));
@@ -1011,15 +1152,6 @@ System.debug(
                         continue;
                     }
                     
-                    String amount = String.valueOf(code.Allocation_Amount__c);
-                    
-                    if(String.isNotBlank(amount)){
-                        
-                        amount = amount.replace('$','')
-                            .replace('S','')
-                            .trim();
-                    }
-                    
 Decimal allocationAmount = 0;
 
 if(code.Descriptor__c.equalsIgnoreCase('Premium Tax')){
@@ -1038,6 +1170,20 @@ else if(code.Descriptor__c.equalsIgnoreCase('Seller Commission')){
     }
 
 }
+else if(code.Descriptor__c.equalsIgnoreCase('Obligor Tax')){
+
+    String rawObligorAmt = String.valueOf(code.Allocation_Amount__c);
+    String cleanedObligorAmt = String.isNotBlank(rawObligorAmt)
+        ? rawObligorAmt.replace('$','').trim()
+        : '';
+
+    if(String.isNotBlank(cleanedObligorAmt) && Pattern.matches('-?\\d+(\\.\\d+)?', cleanedObligorAmt)){
+        allocationAmount = Decimal.valueOf(cleanedObligorAmt);
+    } else if(String.isNotBlank(rateRow.get('ObligorTax'))){
+        allocationAmount = Decimal.valueOf(rateRow.get('ObligorTax'));
+    }
+
+}
 else{
 
     String allocationAmountStr =
@@ -1047,27 +1193,17 @@ else{
 
         allocationAmountStr =
             allocationAmountStr.replace('$','')
-                               .replace('S','')
                                .trim();
     }
 
-if(String.isNotBlank(allocationAmountStr)){
-
-    try{
-
-        allocationAmount =
-            Decimal.valueOf(allocationAmountStr);
-
-    }catch(Exception e){
-
+    if(String.isNotBlank(allocationAmountStr) && Pattern.matches('-?\\d+(\\.\\d+)?', allocationAmountStr)){
+        allocationAmount = Decimal.valueOf(allocationAmountStr);
+    } else if(String.isNotBlank(allocationAmountStr)){
         System.debug(
             'Unable to parse Allocation Amount = '
             + allocationAmountStr
         );
-
-        allocationAmount = 0;
     }
-}
 }
 
 
@@ -1317,41 +1453,41 @@ gen.writeEndObject();
             
             gen.writeStartObject();
             
-            gen.writeStringField('DealerProgramId', q.DealerProgramId);
+            gen.writeStringField('DealerProgramId', safeStr(q.DealerProgramId));
             
-            gen.writeStringField('Product', q.Product);
+            gen.writeStringField('Product', safeStr(q.Product));
             
-            gen.writeStringField('CoverageLevel', q.CoverageLevel);
+            gen.writeStringField('CoverageLevel', safeStr(q.CoverageLevel));
             
-            gen.writeNumberField('ContractTermMonths', q.ContractTermMonths);
+            gen.writeNumberField('ContractTermMonths', q.ContractTermMonths == null ? 0 : q.ContractTermMonths);
             
-            gen.writeNumberField('ValidationDays', q.ValidationDays);
+            gen.writeNumberField('ValidationDays', q.ValidationDays == null ? 0 : q.ValidationDays);
             
-            gen.writeNumberField('Deductible', q.Deductible);
+            gen.writeNumberField('Deductible', q.Deductible == null ? 0 : q.Deductible);
             
-            gen.writeNumberField('DealerCost', q.DealerCost);
+            gen.writeNumberField('DealerCost', q.DealerCost == null ? 0 : q.DealerCost);
             
-            gen.writeNumberField('MonthlyDealerCost', q.MonthlyDealerCost);
+            gen.writeNumberField('MonthlyDealerCost', q.MonthlyDealerCost == null ? 0 : q.MonthlyDealerCost);
             
-            gen.writeStringField('WaterWellPump', q.WaterWellPump);
+            gen.writeStringField('WaterWellPump', safeStr(q.WaterWellPump));
             
-            gen.writeStringField('RefrigeratorIceMaker', q.RefrigeratorIceMaker);
+            gen.writeStringField('RefrigeratorIceMaker', safeStr(q.RefrigeratorIceMaker));
             
-            gen.writeStringField('StandAloneIceMaker', q.StandAloneIceMaker);
+            gen.writeStringField('StandAloneIceMaker', safeStr(q.StandAloneIceMaker));
             
-            gen.writeStringField('SecondaryRefrigerator', q.SecondaryRefrigerator);
+            gen.writeStringField('SecondaryRefrigerator', safeStr(q.SecondaryRefrigerator));
             
-            gen.writeStringField('SecondaryFreezer', q.SecondaryFreezer);
+            gen.writeStringField('SecondaryFreezer', safeStr(q.SecondaryFreezer));
             
-            gen.writeStringField('SwimmingPool', q.SwimmingPool);
+            gen.writeStringField('SwimmingPool', safeStr(q.SwimmingPool));
             
-            gen.writeStringField('Spa', q.Spa);
+            gen.writeStringField('Spa', safeStr(q.Spa));
             
-            gen.writeStringField('ClothesWasherDryer', q.ClothesWasherDryer);
+            gen.writeStringField('ClothesWasherDryer', safeStr(q.ClothesWasherDryer));
             
-            gen.writeStringField('CentralVac', q.CentralVac);
+            gen.writeStringField('CentralVac', safeStr(q.CentralVac));
             
-            gen.writeStringField('GarageDoorOpener', q.GarageDoorOpener);
+            gen.writeStringField('GarageDoorOpener', safeStr(q.GarageDoorOpener));
             
             gen.writeEndObject();
         }
@@ -1361,6 +1497,10 @@ gen.writeEndObject();
         gen.writeEndObject();
         
         return gen.getAsString();
+    }
+
+    private static String safeStr(String val) {
+        return val == null ? '' : val;
     }
     
     public static void stateSetLookup(

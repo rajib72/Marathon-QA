@@ -192,44 +192,75 @@
         <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
     </template>
 
-    <!-- Edit Tags modal (one existing file) -->
+    <!-- Edit modal (one existing file): name (MIB-99, rename permission only), tags, description -->
     <template lwc:if={isEditing}>
-        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="edit-tags-heading"
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="edit-heading"
                  class="slds-modal slds-fade-in-open">
             <div class="slds-modal__container">
                 <div class="slds-modal__header">
-                    <h2 id="edit-tags-heading" class="slds-modal__title slds-hyphenate">Edit Tags</h2>
+                    <h2 id="edit-heading" class="slds-modal__title slds-hyphenate">Edit</h2>
                     <p class="slds-m-top_x-small slds-truncate">{editFileName}</p>
                 </div>
                 <div class="slds-modal__content slds-p-around_medium slds-is-relative">
                     <template lwc:if={isSavingEdit}>
                         <lightning-spinner alternative-text="Saving" size="small"></lightning-spinner>
                     </template>
-                    <fieldset class="slds-form-element">
-                        <legend class="slds-form-element__legend slds-form-element__label">
-                            <abbr class="slds-required" title="required">*</abbr>Document Tags
-                        </legend>
-                        <div class="slds-grid slds-wrap">
-                            <template for:each={editTagOptions} for:item="option">
-                                <div key={option.value} class="slds-col slds-size_1-of-2 slds-p-right_x-small">
-                                    <lightning-input
-                                        type="checkbox"
-                                        label={option.label}
-                                        data-value={option.value}
-                                        checked={option.checked}
-                                        onchange={handleEditTagToggle}>
-                                    </lightning-input>
+
+                    <template lwc:if={renameBlockedForS3}>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">This file has already moved to S3, so its name can't be changed.</p>
+                    </template>
+                    <template lwc:if={canRenameThis}>
+                        <div class="slds-grid slds-grid_vertical-align-end slds-m-bottom_small">
+                            <div class="slds-col slds-grow">
+                                <lightning-input
+                                    label="Name"
+                                    required
+                                    max-length="255"
+                                    value={editName}
+                                    onchange={handleEditNameChange}>
+                                </lightning-input>
+                            </div>
+                            <template lwc:if={editExtension}>
+                                <div class="slds-col slds-grow-none slds-p-left_x-small slds-p-bottom_x-small">
+                                    <span class="slds-text-color_weak">{editExtensionText}</span>
                                 </div>
                             </template>
                         </div>
-                    </fieldset>
-                    <lightning-textarea
-                        class="slds-m-top_small"
-                        label="Description (optional)"
-                        max-length="1000"
-                        value={editDescription}
-                        onchange={handleEditDescriptionChange}>
-                    </lightning-textarea>
+                        <template lwc:if={nameError}>
+                            <p class="slds-text-body_small slds-text-color_error slds-m-bottom_small">{nameError}</p>
+                        </template>
+                        <template lwc:if={editOriginalName}>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">{editOriginalName}</p>
+                        </template>
+                    </template>
+
+                    <template lwc:if={canEdit}>
+                        <fieldset class="slds-form-element">
+                            <legend class="slds-form-element__legend slds-form-element__label">
+                                <abbr class="slds-required" title="required">*</abbr>Document Tags
+                            </legend>
+                            <div class="slds-grid slds-wrap">
+                                <template for:each={editTagOptions} for:item="option">
+                                    <div key={option.value} class="slds-col slds-size_1-of-2 slds-p-right_x-small">
+                                        <lightning-input
+                                            type="checkbox"
+                                            label={option.label}
+                                            data-value={option.value}
+                                            checked={option.checked}
+                                            onchange={handleEditTagToggle}>
+                                        </lightning-input>
+                                    </div>
+                                </template>
+                            </div>
+                        </fieldset>
+                        <lightning-textarea
+                            class="slds-m-top_small"
+                            label="Description (optional)"
+                            max-length="1000"
+                            value={editDescription}
+                            onchange={handleEditDescriptionChange}>
+                        </lightning-textarea>
+                    </template>
                 </div>
                 <div class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={closeEdit}></lightning-button>

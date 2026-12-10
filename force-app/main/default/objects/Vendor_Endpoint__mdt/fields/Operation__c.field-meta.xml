@@ -54,6 +54,21 @@
                 <default>false</default>
                 <label>DETAILED PRICE CHECK</label>
             </value>
+            <value>
+                <fullName>VIN_LOOKUP</fullName>
+                <default>false</default>
+                <label>Vin Lookup</label>
+            </value>
+            <value>
+                <fullName>PARTS_LABOR</fullName>
+                <default>false</default>
+                <label>Parts Labor</label>
+            </value>
+            <value>
+                <fullName>COMPONENT_TREE</fullName>
+                <default>false</default>
+                <label>Component Tree</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>65.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Contract Financial Summary Table</masterLabel>
+    <description>MIB-130: compact table of contract fees and commissions (Commissions: Written, Cancel, Net, Earned, Unearned; Funding: Net Funded, Receivable). Layout in custom metadata Contract Summary Field.</description>
+    <targets>
+        <target>lightning__RecordPage</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__RecordPage">
+            <property name="tableName" type="String" label="Table" datasource="Commissions,Funding" default="Commissions" required="true" description="Commissions (Finance tab) or Funding (Billing tab)."/>
+            <objects>
+                <object>InsurancePolicy</object>
+            </objects>
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

@@ -1,5 +1,11 @@
 <template>
     <lightning-card title="Internal Quote Results" icon-name="standard:quotes">
+        <lightning-button
+            slot="actions"
+            label="New Quote Request"
+            variant="neutral"
+            onclick={handleNewQuoteRequest}>
+        </lightning-button>
 
         <div class="slds-p-around_medium">
 
@@ -95,6 +101,9 @@
                         key-field="rowKey"
                         data={quotes}
                         columns={columns}
+                        sorted-by={sortedBy}
+                        sorted-direction={sortedDirection}
+                        onsort={handleSort}
                         hide-checkbox-column
                         show-row-number-column>
                     </lightning-datatable>

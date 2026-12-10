@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Premium Tax</label>
+    <protected>false</protected>
+    <values>
+        <field>Cancel_Field__c</field>
+        <value xsi:type="xsd:string">Premium_Tax_Cancel__c</value>
+    </values>
+    <values>
+        <field>Earned_Field__c</field>
+        <value xsi:type="xsd:string">Premium_Tax_Earned__c</value>
+    </values>
+    <values>
+        <field>Net_Field__c</field>
+        <value xsi:type="xsd:string">Net_Premium_Tax__c</value>
+    </values>
+    <values>
+        <field>Net_Funded_Field__c</field>
+        <value xsi:type="xsd:string">Funded_Premium_Tax__c</value>
+    </values>
+    <values>
+        <field>Receivable_Field__c</field>
+        <value xsi:type="xsd:string">Premium_Tax_Receivable__c</value>
+    </values>
+    <values>
+        <field>Row_Order__c</field>
+        <value xsi:type="xsd:double">140.0</value>
+    </values>
+    <values>
+        <field>Unearned_Field__c</field>
+        <value xsi:type="xsd:string">Premium_Tax_Unearned__c</value>
+    </values>
+    <values>
+        <field>Written_Field__c</field>
+        <value xsi:type="xsd:string">Premium_Tax__c</value>
+    </values>
+</CustomMetadata>

@@ -1,0 +1,16 @@
+.table-scroll {
+    max-height: 32rem;
+    overflow-y: auto;
+}
+
+.sticky {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+}
+
+td,
+th {
+    font-variant-numeric: tabular-nums;
+}

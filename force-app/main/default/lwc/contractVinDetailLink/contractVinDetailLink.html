@@ -1,0 +1,21 @@
+<template>
+    <div class="slds-form-element slds-form-element_readonly slds-p-horizontal_small">
+        <span class="slds-form-element__label">Squish VIN</span>
+        <div class="slds-form-element__control">
+            <div class="slds-form-element__static">
+                <template lwc:if={hasLink}>
+                    <a href={url} onclick={handleClick} title="Open VIN Detail">{link.squishVin}</a>
+                </template>
+                <template lwc:elseif={noMatch}>
+                    <span>No VIN Detail found</span>
+                </template>
+                <template lwc:elseif={error}>
+                    <span>Couldn't look up VIN Detail</span>
+                </template>
+                <template lwc:else>
+                    <span>Loading…</span>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>

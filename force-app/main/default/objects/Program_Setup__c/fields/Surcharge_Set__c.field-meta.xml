@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Surcharge_Set__c</fullName>
+    <description>MIB-100: Surcharge Set name used by Dealer_Code_Lookup and the Surcharge_Sets expression set conditions. Prefilled from the source program; N/A for home.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Surcharge Set name. Prefilled from the source program. Not used for home programs.</inlineHelpText>
+    <label>Surcharge Set</label>
+    <length>100</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

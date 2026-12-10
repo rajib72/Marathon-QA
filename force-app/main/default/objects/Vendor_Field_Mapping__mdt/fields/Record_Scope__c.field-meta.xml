@@ -74,6 +74,11 @@
                 <default>false</default>
                 <label>ERROR_ROOT</label>
             </value>
+            <value>
+                <fullName>ALLDATA_ITEM</fullName>
+                <default>false</default>
+                <label>ALLDATA_ITEM</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>
