@@ -1359,20 +1359,99 @@ PAYMENT CREATION
     @IsTest
     static void testSamePayeeDifferentTransactionsCreatesNewPayment() {
         
+        Account acc = [
+            SELECT Id
+            FROM Account
+            LIMIT 1
+        ];
+        
+        Claim clm = [
+            SELECT Id
+            FROM Claim
+            LIMIT 1
+        ];
+        
         ClaimItem ci =
-            createFreshClaimItem();
+            TestDataFactory.createClaimItem2(
+                false,
+                clm.Id,
+                acc.Id,
+                null,
+                'Authorized'
+            );
+        
+        ci.ClaimId =
+            clm.Id;
+        
+        ci.Payee_Name__c =
+            acc.Id;
+        
+        ci.Job_Number__c =
+            '1';
+        
+        ci.Quantity__c =
+            10;
+        
+        ci.Rate__c =
+            100;
+        
+        /*
+* Second Claim Item for same Claim + Payee.
+*/
+        ClaimItem ci2 =
+            TestDataFactory.createClaimItem2(
+                false,
+                clm.Id,
+                acc.Id,
+                null,
+                'Authorized'
+            );
+        
+        ci2.ClaimId =
+            clm.Id;
+        
+        ci2.Payee_Name__c =
+            acc.Id;
+        
+        ci2.Job_Number__c =
+            '20';
+        
+        ci2.Quantity__c =
+            10;
+        
+        ci2.Rate__c =
+            100;
+        
+        insert new List<ClaimItem>{
+            ci,
+            ci2
+        };
+        
+        Map<Id, ClaimItem> insertedById =
+            new Map<Id, ClaimItem>([
+                SELECT
+                Id,
+                Status__c,
+                Payment__c,
+                ClaimId,
+                Payee_Name__c
+                FROM ClaimItem
+                WHERE Id IN :new Set<Id>{
+                    ci.Id,
+                    ci2.Id
+                }
+            ]);
+        
+        ci = insertedById.get(ci.Id);
+        ci2 = insertedById.get(ci2.Id);
         
         /*
 * First transaction.
 */
-        Test.startTest();
-        
         ci.Status__c =
             'Paid';
         
         update ci;
-        
-        Test.stopTest();
         
         ClaimItem firstUpdate = [
             SELECT
@@ -1393,37 +1472,10 @@ PAYMENT CREATION
         );
         
         /*
-* Second Claim Item for same Claim + Payee.
-*/
-        ClaimItem ci2 =
-            TestDataFactory.createClaimItem2(
-                false,
-                ci.ClaimId,
-                ci.Payee_Name__c,
-                null,
-                'Authorized'
-            );
-        
-        ci2.ClaimId =
-            ci.ClaimId;
-        
-        ci2.Payee_Name__c =
-            ci.Payee_Name__c;
-        
-        ci2.Job_Number__c =
-            '20';
-        
-        ci2.Quantity__c =
-            10;
-        
-        ci2.Rate__c =
-            100;
-        
-        insert ci2;
-        
-        /*
 * Second transaction.
 */
+        Test.startTest();
+        
         ci2.Status__c =
             'Paid';
         
@@ -1436,6 +1488,8 @@ PAYMENT CREATION
             FROM ClaimItem
             WHERE Id = :ci2.Id
         ];
+        
+        Test.stopTest();
         
         System.assertNotEquals(
             null,

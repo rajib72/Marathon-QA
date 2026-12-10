@@ -42,10 +42,10 @@ trigger ClaimItemTrigger on ClaimItem (
 * Kept separate so notification functionality does
 * not become coupled with the existing business handler.
 */
-            ClaimItemNotificationHandler.handleAfterUpdate(
-                Trigger.oldMap,
-                Trigger.new
-            );
+        //     ClaimItemNotificationHandler.handleAfterUpdate(
+        //         Trigger.oldMap,
+        //         Trigger.new
+        //     );
         }
         
         if(Trigger.isAfter && Trigger.isInsert){
