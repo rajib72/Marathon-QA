@@ -1,0 +1,20 @@
+<template>
+    <lightning-quick-action-panel header="Unclassified VINs">
+        <template lwc:if={loading}>
+            <lightning-spinner alternative-text="Loading"></lightning-spinner>
+        </template>
+        <template lwc:if={error}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+                <span>{error}</span>
+            </div>
+        </template>
+        <p class="slds-m-bottom_small">{summary}</p>
+        <template lwc:if={hasRows}>
+            <lightning-datatable key-field="Id" data={rows} columns={columns} hide-checkbox-column></lightning-datatable>
+        </template>
+        <div slot="footer">
+            <lightning-button label="Open the Unclassified VINs list view" onclick={handleListView}></lightning-button>
+            <lightning-button class="slds-m-left_x-small" label="Close" onclick={handleClose}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

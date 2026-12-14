@@ -29,6 +29,8 @@ public with sharing class ClaimItemGridController {
             Coverage_Level_Detail__r.Name,
             Tax__c,
             Tax_New__c,
+            Adjustment__c,
+            Vendor_Quote_Number__c,
             Subtotal__c,
             Deductible__c,
             NetClaim__c,
@@ -45,9 +47,26 @@ public with sharing class ClaimItemGridController {
         List<ClaimItem> items
     ) {
         
-        if(items == null || items.isEmpty()) {
-            return;
+        saveItems(claimId, items, null);
+    }
+
+    @AuraEnabled
+    public static void saveClaimItemsWithVendorQuotes(Id claimId, List<ClaimItem> items, List<String> quoteTokens) {
+        if (quoteTokens == null || quoteTokens.isEmpty()) {
+            throw new AuraHandledException('Refresh the Claim Item Editor and get a new vendor quote.');
         }
+        try {
+            saveItems(claimId, items, quoteTokens);
+        } catch (VendorPricingRuntime.PricingException error) {
+            throw new AuraHandledException(error.getMessage());
+        } catch (VendorPricingContextService.ContextException error) {
+            throw new AuraHandledException(error.getMessage());
+        }
+    }
+
+    private static void saveItems(Id claimId, List<ClaimItem> items, List<String> quoteTokens) {
+        if (items == null || items.isEmpty()) return;
+        Map<Integer, ClaimItem> stored = new Map<Integer, ClaimItem>();
         
         Claim claimRec = [
             SELECT
@@ -73,7 +92,8 @@ public with sharing class ClaimItemGridController {
         
         Set<String> jobNumbers = new Set<String>();
         
-        for(ClaimItem ci : items) {
+        for (Integer index = 0; index < items.size(); index++) {
+            ClaimItem ci = items[index];
             
             if(ci.Id != null) {
                 
@@ -100,6 +120,7 @@ public with sharing class ClaimItemGridController {
                     ci.Coverage_Level_Detail__c;
                 
                 inserts.add(newItem);
+                stored.put(index, newItem);
             }
             
             if(String.isNotBlank(ci.Job_Number__c)) {
@@ -167,14 +188,18 @@ public with sharing class ClaimItemGridController {
                 Job_Number__c,
                 Loss_Description__c,
                 Payment__c,
+                Vendor_Quote_Number__c,
                 Coverage_Level_Detail__c
                 
                 FROM ClaimItem
                 
-                WHERE Id IN :updateIds
+                WHERE Id IN :updateIds AND ClaimId = :claimId
+                FOR UPDATE
             ]);
         }
         
+        Map<Integer, VendorPricingOffer> selected =
+            VendorPricingQuotes.validateSave(claimId, items, quoteTokens);
         for(ClaimItem insertItem : inserts) {
             
             applyClaimItemDefaults(
@@ -186,7 +211,8 @@ public with sharing class ClaimItemGridController {
             );
         }
         
-        for(ClaimItem draft : items) {
+        for (Integer index = 0; index < items.size(); index++) {
+            ClaimItem draft = items[index];
             
             if(draft.Id == null) {
                 continue;
@@ -198,6 +224,7 @@ public with sharing class ClaimItemGridController {
             if(existing == null) {
                 continue;
             }
+            stored.put(index, existing);
             ClaimItem original = existing.clone();
             
             existing.Job_Number__c =
@@ -224,8 +251,9 @@ public with sharing class ClaimItemGridController {
             existing.Processed_Parts__c =
                 draft.Processed_Parts__c;
             
+            VendorPricingOffer selectedQuote = selected.get(index);
             existing.Rate__c =
-                draft.Rate__c;
+                selectedQuote == null ? draft.Rate__c : selectedQuote.vendorTotal;
             
             System.debug( 'Rate received from UI = ' + draft.Rate__c );
             
@@ -252,6 +280,7 @@ public with sharing class ClaimItemGridController {
 
 // Add the record to updates only if a relevant field changed.
 if (
+    (selectedQuote != null && original.Vendor_Quote_Number__c != selectedQuote.quoteNumber) ||
     original.Job_Number__c != existing.Job_Number__c ||
     original.Detail_Type__c != existing.Detail_Type__c ||
     original.Description != existing.Description ||
@@ -272,12 +301,12 @@ if (
 }
         }
         
-        if(!inserts.isEmpty()) {
-            insert inserts;
-        }
-        
-        if(!updates.isEmpty()) {
-            update updates;
+        try {
+            VendorPricingQuotes.applyForSave(selected, stored);
+            if (!inserts.isEmpty()) insert inserts;
+            if (!updates.isEmpty()) update updates;
+        } finally {
+            VendorPricingQuotes.clearSaveContext();
         }
     }
     

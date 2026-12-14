@@ -1,0 +1,17 @@
+<template>
+    <lightning-quick-action-panel header="Re-apply Guide">
+        <template lwc:if={error}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+                <span>{error}</span>
+            </div>
+        </template>
+        <p>Re-check every VIN against this guide's active rules. It runs in the background (about 15 to 45 minutes);
+            Apply Status on the guide shows its progress. Rule saves already re-apply on their own, so this is only
+            needed after a data correction or to refresh the counts.</p>
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+            <lightning-button class="slds-m-left_x-small" variant="brand" label="Re-apply" onclick={handleConfirm}
+                disabled={busy}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

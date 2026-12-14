@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Class_Guide__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>MIB-150. The class guide that produced this VIN Class. Rating still reads Class_Guide_Name__c.</description>
+    <inlineHelpText>The class guide that set this class.</inlineHelpText>
+    <label>Class Guide</label>
+    <referenceTo>Class_Guide__c</referenceTo>
+    <relationshipLabel>VIN Classes</relationshipLabel>
+    <relationshipName>VIN_Classes</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

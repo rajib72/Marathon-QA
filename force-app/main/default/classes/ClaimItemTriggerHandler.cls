@@ -9,6 +9,7 @@ public WITHOUT SHARING class ClaimItemTriggerHandler {
 * Function for handling actions before insert Trigger
 */    
     public static void handleBeforeInsert(List<ClaimItem> newClaims){
+        VendorPricingQuotes.handleBeforeInsert(newClaims);
         HighValueClaimApprovalService.validatePaymentBlocked(newClaims, null);
         setRateForLaborType(newClaims);
         updateClaimItem(newClaims);
@@ -24,6 +25,7 @@ public WITHOUT SHARING class ClaimItemTriggerHandler {
         validateInvoiceNumberForAuthorizedStatus(newClaims);
         createPaymentRecord(oldMap,newClaims);
         updateClaimItem(newClaims);
+        VendorPricingQuotes.handleBeforeUpdate(oldMap, newClaims);
     }
     
     /**

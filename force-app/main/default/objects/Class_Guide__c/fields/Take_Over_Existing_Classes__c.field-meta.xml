@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Take_Over_Existing_Classes__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>MIB-150 safety switch. While unticked, the engine never changes or deletes VIN Classes it didn&apos;t create (old rows with no Class Guide lookup) for this guide&apos;s name; it only adds classes for VINs that have none. Tick at switch-over, after the migration differences are signed off.</description>
+    <inlineHelpText>Tick only at switch-over. Until then the engine leaves the old VIN Classes for this guide name alone.</inlineHelpText>
+    <label>Take Over Existing Classes</label>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VIN_Prefixes__c</fullName>
+    <description>Criterion: Squish VIN prefixes (VIN_Detail__c.VIN_SIGNI_PATTRN_MASK__c starts with one of them). Values separated by semicolons; matching ignores case. Empty criterion = any value.</description>
+    <inlineHelpText>The Squish VIN starts with one of these. Separate values with semicolons.</inlineHelpText>
+    <label>VIN Prefixes</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

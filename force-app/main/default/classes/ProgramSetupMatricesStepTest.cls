@@ -21,7 +21,7 @@ private class ProgramSetupMatricesStepTest {
     /** Runs the step phase by phase, saving the state as the runner does. Returns the last result. */
     private static ProgramSetupStep.Result runAll(Id setupId) {
         ProgramSetupStep.Context c = new ProgramSetupStep.Context();
-        c.setup = [SELECT Id, Contract_Type__c, Source_Product__c, Product__c, Rate_Set__c, Option_Set__c,
+        c.setup = [SELECT Id, Setup_Type__c, Contract_Type__c, Source_Product__c, Product__c, Rate_Set__c, Option_Set__c,
                           Surcharge_Set__c, Effective_Date__c FROM Program_Setup__c WHERE Id = :setupId WITH SYSTEM_MODE];
         c.coverages = ProgramSetupRunner.coverages(setupId);
         c.phase = 0;
@@ -185,7 +185,7 @@ private class ProgramSetupMatricesStepTest {
 
         Test.startTest();
         ProgramSetupStep.Context c = new ProgramSetupStep.Context();
-        c.setup = [SELECT Id, Contract_Type__c, Source_Product__c, Product__c, Rate_Set__c, Option_Set__c,
+        c.setup = [SELECT Id, Setup_Type__c, Contract_Type__c, Source_Product__c, Product__c, Rate_Set__c, Option_Set__c,
                           Surcharge_Set__c, Effective_Date__c FROM Program_Setup__c WHERE Id = :ps.Id WITH SYSTEM_MODE];
         c.coverages = ProgramSetupRunner.coverages(ps.Id);
         c.phase = 0;
@@ -236,7 +236,7 @@ private class ProgramSetupMatricesStepTest {
             ProgramSetupSourceService.sourceFor('Prod A', 'Elite');
             Assert.fail('No lookup version in a test org');
         } catch (ProgramSetupSourceService.SourceException e) {
-            Assert.isTrue(e.getMessage().contains('No current version'), e.getMessage());
+            Assert.isTrue(e.getMessage().contains('Dealer_Code_Lookup'), e.getMessage());
         }
         ProgramSetupSourceService.testRows = new List<Map<String, Object>>{
             new Map<String, Object>{ 'Product' => 'Prod A', 'CoverageLevel' => 'Elite', 'RateSet' => 'R1' },
@@ -254,5 +254,34 @@ private class ProgramSetupMatricesStepTest {
         } catch (ProgramSetupSourceService.SourceException e) {
             Assert.isTrue(e.getMessage().contains('No dealer program'), e.getMessage());
         }
+    }
+
+    @isTest
+    static void partialChangeLeavesEmptyKindsAlone() {
+        Program_Setup__c ps = setup('Auto', null);
+        ps.Setup_Type__c = 'Partial';
+        Database.update(ps, AccessLevel.SYSTEM_MODE);
+        Id file = csv('A,B\n1,2\n');
+        Database.insert(new Program_Setup_Coverage__c(Program_Setup__c = ps.Id, New_Coverage_Level_Name__c = 'Gold',
+            Rate_Matrix__c = 'Rate_Mx', Rate_File__c = file), AccessLevel.SYSTEM_MODE);
+        ProgramSetupTestMock m = mock('Rate_Mx');
+        ProgramSetupMatrixService.testDefinitionVersions = new Map<String, List<ProgramSetupMatrixService.DefinitionVersion>>{
+            'Rate_Mx' => v1('Rate_Mx')
+        };
+        ProgramSetupMatrixService.testColumns = new Map<String, Set<String>>{ 'Rate_Mx' => new Set<String>{ 'A', 'B' } };
+        ProgramSetupMatrixService.testCalcVersions = new Map<String, List<ProgramSetupMatrixService.MatrixVersion>>{
+            'Rate_Mx' => new List<ProgramSetupMatrixService.MatrixVersion>{
+                new ProgramSetupMatrixService.MatrixVersion(V2_ID, MATRIX_ID, 'Rate_Mx_V2', null, false, 'Completed')
+            }
+        };
+        ProgramSetupMatrixService.testRowCounts = new Map<String, Integer>{ String.valueOf(V2_ID) => 2 };
+
+        Test.startTest();
+        ProgramSetupStep.Result r = runAll(ps.Id);
+        Test.stopTest();
+
+        Assert.areEqual(ProgramSetupStep.DONE, r.status, r.message);
+        Assert.areEqual(1, r.createdItems.size(), 'Only the rate matrix; option and surcharge left alone');
+        Assert.isTrue(r.message.contains('Rate_Mx_V2 on, rank 1'), r.message);
     }
 }

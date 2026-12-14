@@ -8,6 +8,11 @@
  * - Version API names are unique across the whole org.
  * - Where two active versions cover the same date, the higher Rank wins, so a new version gets
  *   the matrix's highest active rank + 1 and the current version stays as it is.
+ * - An active version with NO rank beats every ranked one (MAC QA, 2026-12-10: V1 without a rank
+ *   kept winning over V2 rank 1 and V3 rank 2 until V1 got rank 0). So when a new version is switched
+ *   on, active versions without a rank get a rank below the ranked ones.
+ * - An enabled version can't be updated by record update (INVALID_INPUT, MAC QA 2026-12-10), so such a
+ *   version is switched off, ranked and switched on again. All in one transaction: lookups never see it off.
  *
  * Callouts (create, load) and record updates (activate) must run in separate transactions.
  */
@@ -214,15 +219,28 @@ public with sharing class ProgramSetupMatrixService {
 
     // ------------------------------------------------------------------ activation (record updates)
 
-    /** Switches a version on with Rank = highest active rank + 1. Returns the rank. */
+    /**
+     * Switches a version on with Rank = highest active rank + 1. Returns the rank.
+     * Active versions without a rank first get one below the ranked versions (lowest version first),
+     * because an unranked active version would otherwise keep winning.
+     */
     public static Integer activate(String matrix, String versionApiName) {
         MatrixVersion target;
         Integer maxRank = 0;
+        Integer minRank;
+        Set<Integer> taken = new Set<Integer>();
+        List<MatrixVersion> unranked = new List<MatrixVersion>();
         for (MatrixVersion v : calcVersions(matrix)) {
+            if (v.rank != null) {
+                taken.add(v.rank);
+            }
             if (v.apiName == versionApiName) {
                 target = v;
             } else if (v.active && v.rank != null) {
                 maxRank = Math.max(maxRank, v.rank);
+                minRank = minRank == null ? v.rank : Math.min(minRank, v.rank);
+            } else if (v.active) {
+                unranked.add(v);
             }
         }
         if (target == null) {
@@ -231,17 +249,68 @@ public with sharing class ProgramSetupMatrixService {
         if (target.active) {
             return target.rank;
         }
+        List<CalculationMatrixVersion> changes = new List<CalculationMatrixVersion>();
+
+        // 1. Unranked active versions get free ranks below the ranked ones (or 1, 2, ... if none are ranked).
+        if (!unranked.isEmpty()) {
+            List<Integer> free = new List<Integer>();
+            if (minRank == null) {
+                Integer r = 1;
+                while (free.size() < unranked.size()) {
+                    if (!taken.contains(r)) {
+                        free.add(r);
+                    }
+                    r++;
+                }
+            } else {
+                List<Integer> below = new List<Integer>(); // highest first
+                for (Integer r = minRank - 1; r >= 0 && below.size() < unranked.size(); r--) {
+                    if (!taken.contains(r)) {
+                        below.add(r);
+                    }
+                }
+                for (Integer i = below.size() - 1; i >= 0; i--) {
+                    free.add(below[i]); // lowest first, for the lowest version
+                }
+                if (free.size() < unranked.size()) {
+                    List<String> names = new List<String>();
+                    for (MatrixVersion v : unranked) {
+                        names.add(v.apiName);
+                    }
+                    throw new MatrixException('These active versions of ' + matrix + ' have no rank: ' + String.join(names, ', ')
+                        + '. Give each a rank below ' + minRank + ' (Setup > Decision Matrices), then run the step again.');
+                }
+            }
+            for (Integer i = 0; i < unranked.size(); i++) {
+                unranked[i].rank = free[i];
+                taken.add(free[i]);
+                maxRank = Math.max(maxRank, free[i]);
+            }
+        }
+
+        // 2. The new version: highest active rank + 1 (skipping ranks an inactive version holds), then switch on.
+        //    Done first, so the matrix keeps an active version while the old ones are switched off and on.
         Integer rank = maxRank + 1;
-        // Rank first (an active version needs a free rank), then switch on.
-        List<CalculationMatrixVersion> changes = new List<CalculationMatrixVersion>{
-            new CalculationMatrixVersion(Id = target.id, Rank = rank),
-            new CalculationMatrixVersion(Id = target.id, IsEnabled = true)
-        };
+        while (taken.contains(rank)) {
+            rank++;
+        }
+        changes.add(new CalculationMatrixVersion(Id = target.id, Rank = rank));
+        changes.add(new CalculationMatrixVersion(Id = target.id, IsEnabled = true));
+
+        // 3. Each unranked active version: off, rank, on (an enabled version can't be updated).
+        for (MatrixVersion v : unranked) {
+            changes.add(new CalculationMatrixVersion(Id = v.id, IsEnabled = false));
+            changes.add(new CalculationMatrixVersion(Id = v.id, Rank = v.rank));
+            changes.add(new CalculationMatrixVersion(Id = v.id, IsEnabled = true));
+        }
         if (testUpdates != null) {
             testUpdates.addAll(changes);
         } else {
-            update changes[0];
-            update changes[1];
+            // One at a time, in order: the same record appears several times, and ranks must be free when set.
+            // The runner rolls the whole step back if any of these fails.
+            for (CalculationMatrixVersion c : changes) {
+                update c;
+            }
         }
         return rank;
     }
@@ -289,7 +358,6 @@ public with sharing class ProgramSetupMatrixService {
         }
         return out;
     }
-
     /** True when a matrix with this API name exists. */
     public static Boolean exists(String matrix) {
         if (testDefinitionVersions != null) {
@@ -298,21 +366,20 @@ public with sharing class ProgramSetupMatrixService {
         return ![SELECT Id FROM DecisionMatrixDefinition WHERE DeveloperName = :matrix LIMIT 1].isEmpty();
     }
 
-    /** The matrix's column API names, from its definition (metadata read: a callout). */
+    /** The matrix's column API names (CalculationMatrixColumn records). */
     public static Set<String> columnNames(String matrix) {
         if (testColumns != null) {
             Set<String> c = testColumns.get(matrix);
             return c == null ? new Set<String>() : c;
         }
-        String xml = ProgramSetupApi.readMetadata('DecisionMatrixDefinition', matrix);
         Set<String> out = new Set<String>();
-        if (xml != null) {
-            for (String col : ProgramSetupApi.blocks(xml, 'columns')) {
-                String n = ProgramSetupApi.firstValue(col, 'columnName', null);
-                if (n != null) {
-                    out.add(n);
-                }
-            }
+        List<DecisionMatrixDefinition> defs = [SELECT Id FROM DecisionMatrixDefinition WHERE DeveloperName = :matrix LIMIT 1];
+        if (defs.isEmpty()) {
+            return out;
+        }
+        for (CalculationMatrixColumn c : [SELECT Name FROM CalculationMatrixColumn
+                                          WHERE CalculationMatrix.DecisionMatrixDefinitionId = :defs[0].Id]) {
+            out.add(c.Name);
         }
         return out;
     }

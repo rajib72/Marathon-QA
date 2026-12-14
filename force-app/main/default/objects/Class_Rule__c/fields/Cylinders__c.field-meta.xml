@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cylinders__c</fullName>
+    <description>Criterion: Cylinder counts (VIN_Detail__c.ENG_CLNDR_RTR_CNT__c). Values separated by semicolons; matching ignores case. (blank) matches an empty VIN Detail value. Empty criterion = any value.</description>
+    <inlineHelpText>Cylinder counts (VIN_Detail__c.ENG_CLNDR_RTR_CNT__c). Separate values with semicolons.</inlineHelpText>
+    <label>Cylinders</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

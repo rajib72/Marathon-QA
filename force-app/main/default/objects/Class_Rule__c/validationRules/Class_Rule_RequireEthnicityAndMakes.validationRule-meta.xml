@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Class_Rule_RequireEthnicityAndMakes</fullName>
+    <active>true</active>
+    <description>Every rule needs an ethnicity and at least one make, so the engine can scope its VIN queries.</description>
+    <errorConditionFormula>OR(ISBLANK(Ethnicity__c), ISBLANK(Makes__c))</errorConditionFormula>
+    <errorMessage>Fill in Ethnicity and at least one Make.</errorMessage>
+</ValidationRule>

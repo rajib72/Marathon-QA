@@ -19,6 +19,31 @@ public with sharing class ProgramSetupMatricesStep extends ProgramSetupStep {
         'Surcharge' => new List<String>{ 'Surcharge_Sets', 'Surcharge_Matrix__c', 'Surcharge_File__c', 'Surcharge_Set__c', 'SurchargeSets' }
     };
 
+    /**
+     * True when a New Matrix Versions (Partial) setup leaves this kind alone because it isn't in Matrix Types.
+     * Setups saved before Matrix Types existed (field empty) skip nothing here.
+     */
+    public static Boolean kindNotChosen(Program_Setup__c setup, String kind) {
+        if (setup.Setup_Type__c != 'Partial') {
+            return false;
+        }
+        Map<String, Object> fields = setup.getPopulatedFieldsAsMap();
+        String types;
+        if (fields.containsKey('Matrix_Types__c') || setup.Id == null) {
+            types = (String) fields.get('Matrix_Types__c');
+        } else {
+            if (!matrixTypesCache.containsKey(setup.Id)) {
+                matrixTypesCache.put(setup.Id, [SELECT Matrix_Types__c FROM Program_Setup__c WHERE Id = :setup.Id WITH SYSTEM_MODE].Matrix_Types__c);
+            }
+            types = matrixTypesCache.get(setup.Id);
+        }
+        if (String.isBlank(types)) {
+            return false;
+        }
+        return !new Set<String>(types.split(';')).contains(kind);
+    }
+    private static Map<Id, String> matrixTypesCache = new Map<Id, String>();
+
     public override ProgramSetupStep.Result run(ProgramSetupStep.Context c) {
         if (c.phase == null || c.phase == 0) {
             return plan(c);
@@ -62,12 +87,15 @@ public with sharing class ProgramSetupMatricesStep extends ProgramSetupStep {
             String newCoverage = coverageName(cov);
             Map<String, String> source;
             for (String kind : KINDS.keySet()) {
-                if (kind == 'Surcharge' && c.setup.Contract_Type__c == 'Home') {
+                if ((kind == 'Surcharge' && c.setup.Contract_Type__c == 'Home') || kindNotChosen(c.setup, kind)) {
                     continue;
                 }
                 List<String> k = KINDS.get(kind);
                 try {
                     String target = (String) cov.get(k[1]);
+                    if (String.isBlank(target) && String.isBlank((String) cov.get(k[2])) && c.setup.Setup_Type__c == 'Partial') {
+                        continue; // Partial change: no matrix and no file for this kind = leave it alone
+                    }
                     String sourceMatrix;
                     String sourceSet;
                     String newSet = (String) c.setup.get(k[3]);

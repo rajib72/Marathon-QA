@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Previous_Scope__c</fullName>
+    <description>Internal: the ethnicity and makes the rule had before its last edit, so the background apply also re-checks VINs the rule no longer covers. Cleared after the apply.</description>
+    <inlineHelpText>Set automatically. Used by the background apply.</inlineHelpText>
+    <label>Previous Scope</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>2</visibleLines>
+</CustomField>

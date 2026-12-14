@@ -182,7 +182,19 @@ public with sharing class VendorPricingMetadataAudit {
                     vendor.DeveloperName,
                     'Active vendor requires at least one active endpoint.');
             }
-            if (vendor.Id == null || !quoteEndpointCount.containsKey(vendor.Id)) {
+            if (vendor.DeveloperName == 'ALLDATA') {
+                Set<String> missing = new Set<String>{'VIN_LOOKUP', 'COMPONENT_TREE', 'PARTS_LABOR'};
+                for (Vendor_Endpoint__mdt endpoint : snapshot.endpoints) {
+                    if (endpoint.Vendor__c == vendor.Id && endpoint.Active__c == true &&
+                        endpoint.Invocation_Policy__c == 'ON_DEMAND' && endpoint.HTTP_Method__c == 'GET') {
+                        missing.remove(endpoint.Operation__c);
+                    }
+                }
+                if (!missing.isEmpty()) {
+                    add(result, 'ERROR', 'ALLDATA_LABOR_ENDPOINTS_MISSING', vendor.DeveloperName,
+                        'Activate the configured VIN, Component Tree and Parts and Labor resources.');
+                }
+            } else if (vendor.Id == null || !quoteEndpointCount.containsKey(vendor.Id)) {
                 add(result, 'ERROR', 'VENDOR_NO_QUOTE_REQUEST_ENDPOINT',
                     vendor.DeveloperName,
                     'Active vendor requires an active quotation request endpoint; no global primary flag is needed.');

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Guide_VIN_Key__c</fullName>
+    <caseSensitive>true</caseSensitive>
+    <description>MIB-150. Class Guide Id + VIN Detail Id. Unique, so each VIN has at most one VIN Class per guide. Set by the classification engine.</description>
+    <externalId>true</externalId>
+    <inlineHelpText>Set automatically: guide Id + VIN Detail Id.</inlineHelpText>
+    <label>Guide VIN Key</label>
+    <length>40</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

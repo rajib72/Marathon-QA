@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Classification_Pending__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>MIB-150. Ticked when the VIN is waiting for the background classification (large loads). Set by the VIN Detail trigger and cleared by the classification engine.</description>
+    <inlineHelpText>Ticked while the VIN waits for background classification.</inlineHelpText>
+    <label>Classification Pending</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

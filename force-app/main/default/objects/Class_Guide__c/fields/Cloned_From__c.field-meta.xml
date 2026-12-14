@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cloned_From__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The class guide this guide was cloned from (Clone Guide action).</description>
+    <inlineHelpText>The guide this one was copied from.</inlineHelpText>
+    <label>Cloned From</label>
+    <referenceTo>Class_Guide__c</referenceTo>
+    <relationshipLabel>Cloned Guides</relationshipLabel>
+    <relationshipName>Cloned_Guides</relationshipName>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

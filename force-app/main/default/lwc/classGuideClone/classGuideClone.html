@@ -1,0 +1,23 @@
+<template>
+    <lightning-quick-action-panel header="Clone Class Guide">
+        <template lwc:if={loading}>
+            <lightning-spinner alternative-text="Loading"></lightning-spinner>
+        </template>
+        <template lwc:if={error}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+                <span>{error}</span>
+            </div>
+        </template>
+        <p class="slds-m-bottom_small">{ruleText}</p>
+        <lightning-input label="New guide name" required max-length="50" value={name} onchange={handleName}></lightning-input>
+        <lightning-combobox class="slds-m-top_small" label="Partner" required value={partner} options={partnerOptions}
+            onchange={handlePartner}></lightning-combobox>
+        <lightning-combobox class="slds-m-top_small" label="Purchase Type" value={purchaseType} options={purchaseTypeOptions}
+            onchange={handlePurchaseType}></lightning-combobox>
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+            <lightning-button class="slds-m-left_x-small" variant="brand" label="Clone" onclick={handleSave}
+                disabled={cantSave}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

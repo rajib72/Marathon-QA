@@ -143,6 +143,65 @@ private class ProgramSetupMatrixServiceTest {
     }
 
     @isTest
+    static void unrankedActiveVersionsGetARankBelowTheRest() {
+        // V1 has no rank (as every version made before the wizard), V2 has rank 2: V1 gets 1, the new V3 gets 3.
+        ProgramSetupMatrixService.testCalcVersions = new Map<String, List<ProgramSetupMatrixService.MatrixVersion>>{
+            'Mx' => new List<ProgramSetupMatrixService.MatrixVersion>{
+                new ProgramSetupMatrixService.MatrixVersion(V1_ID, MATRIX_ID, 'Mx_V1', null, true, 'Completed'),
+                new ProgramSetupMatrixService.MatrixVersion(V2_ID, MATRIX_ID, 'Mx_V2', 2, true, 'Completed'),
+                new ProgramSetupMatrixService.MatrixVersion(V3_ID, MATRIX_ID, 'Mx_V3', null, false, 'Completed')
+            }
+        };
+        ProgramSetupMatrixService.testUpdates = new List<CalculationMatrixVersion>();
+        Assert.areEqual(3, ProgramSetupMatrixService.activate('Mx', 'Mx_V3'));
+        List<CalculationMatrixVersion> u = ProgramSetupMatrixService.testUpdates;
+        Assert.areEqual(5, u.size());
+        // The new version first: rank, on
+        Assert.areEqual(V3_ID, u[0].Id);
+        Assert.areEqual(3, u[0].Rank);
+        Assert.areEqual(true, u[1].IsEnabled);
+        // Then the old one: off, rank 1, on (an enabled version can't be updated)
+        Assert.areEqual(V1_ID, u[2].Id);
+        Assert.areEqual(false, u[2].IsEnabled);
+        Assert.areEqual(1, u[3].Rank);
+        Assert.areEqual(true, u[4].IsEnabled);
+    }
+
+    @isTest
+    static void onlyUnrankedVersionsGetOneAndTheNewOneTwo() {
+        ProgramSetupMatrixService.testCalcVersions = new Map<String, List<ProgramSetupMatrixService.MatrixVersion>>{
+            'Mx' => new List<ProgramSetupMatrixService.MatrixVersion>{
+                new ProgramSetupMatrixService.MatrixVersion(V1_ID, MATRIX_ID, 'Mx_V1', null, true, 'Completed'),
+                new ProgramSetupMatrixService.MatrixVersion(V2_ID, MATRIX_ID, 'Mx_V2', null, false, 'Completed')
+            }
+        };
+        ProgramSetupMatrixService.testUpdates = new List<CalculationMatrixVersion>();
+        Assert.areEqual(2, ProgramSetupMatrixService.activate('Mx', 'Mx_V2'));
+        Assert.areEqual(2, ProgramSetupMatrixService.testUpdates[0].Rank);
+        Assert.areEqual(V1_ID, ProgramSetupMatrixService.testUpdates[3].Id);
+        Assert.areEqual(1, ProgramSetupMatrixService.testUpdates[3].Rank);
+    }
+
+    @isTest
+    static void noRoomBelowTheRankedVersionsStopsTheStep() {
+        ProgramSetupMatrixService.testCalcVersions = new Map<String, List<ProgramSetupMatrixService.MatrixVersion>>{
+            'Mx' => new List<ProgramSetupMatrixService.MatrixVersion>{
+                new ProgramSetupMatrixService.MatrixVersion(V1_ID, MATRIX_ID, 'Mx_V1', null, true, 'Completed'),
+                new ProgramSetupMatrixService.MatrixVersion(V2_ID, MATRIX_ID, 'Mx_V2', 0, true, 'Completed'),
+                new ProgramSetupMatrixService.MatrixVersion(V3_ID, MATRIX_ID, 'Mx_V3', null, false, 'Completed')
+            }
+        };
+        ProgramSetupMatrixService.testUpdates = new List<CalculationMatrixVersion>();
+        try {
+            ProgramSetupMatrixService.activate('Mx', 'Mx_V3');
+            Assert.fail('Expected an error');
+        } catch (ProgramSetupMatrixService.MatrixException e) {
+            Assert.isTrue(e.getMessage().contains('Mx_V1'), e.getMessage());
+        }
+        Assert.areEqual(0, ProgramSetupMatrixService.testUpdates.size(), 'Nothing changes');
+    }
+
+    @isTest
     static void comparesCsvHeaderWithColumns() {
         Map<String, Set<String>> diff = ProgramSetupMatrixService.compareHeader(
             new Set<String>{ 'CoverageName', 'TermMonths', 'BaseReserve' }, '"CoverageName", TermMonths,Extra');
@@ -158,5 +217,18 @@ private class ProgramSetupMatrixServiceTest {
         } catch (ProgramSetupMatrixService.MatrixException e) {
             Assert.isTrue(e.getMessage().contains('start date'));
         }
+    }
+
+    @isTest
+    static void partialSkipsKindsNotChosen() {
+        Program_Setup__c ps = new Program_Setup__c(Setup_Type__c = 'Partial', Matrix_Types__c = 'Rate;Surcharge');
+        Assert.isFalse(ProgramSetupMatricesStep.kindNotChosen(ps, 'Rate'));
+        Assert.isTrue(ProgramSetupMatricesStep.kindNotChosen(ps, 'Option'));
+        Assert.isFalse(ProgramSetupMatricesStep.kindNotChosen(ps, 'Surcharge'));
+        Assert.isFalse(ProgramSetupMatricesStep.kindNotChosen(new Program_Setup__c(Setup_Type__c = 'Partial'), 'Option'),
+            'No Matrix Types (older setups): nothing skipped here');
+        Assert.isFalse(ProgramSetupMatricesStep.kindNotChosen(
+            new Program_Setup__c(Setup_Type__c = 'New_Program', Matrix_Types__c = 'Rate'), 'Option'),
+            'Only New Matrix Versions setups use Matrix Types');
     }
 }

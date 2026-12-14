@@ -38,7 +38,8 @@ public with sharing class ProgramSetupController {
             d.setup = [SELECT Id, Name, Setup_Type__c, Status__c, Contract_Type__c, Client__c, Client__r.Name,
                               New_Client_Name__c, New_Client_Account_Number__c, Source_Product__c, Product__c,
                               Rate_Set__c, Option_Set__c, Surcharge_Set__c, State_Set__c, Class_Guide__c,
-                              Effective_Date__c, Steps_Selected__c, Program_Check_Status__c, Notes__c, Log__c
+                              Effective_Date__c, Steps_Selected__c, Program_Check_Status__c, Notes__c, Log__c,
+                              Matrix_Types__c
                        FROM Program_Setup__c WHERE Id = :setupId WITH USER_MODE];
             d.coverages = [SELECT Id, Name, Sequence__c, Source_Coverage_Level__c, Source_Coverage_Level__r.Name,
                                   New_Coverage_Level_Name__c, Coverage_Level__c, Coverage_Level__r.Name,
@@ -65,6 +66,119 @@ public with sharing class ProgramSetupController {
         } catch (Exception e) {
             throw error(e);
         }
+    }
+
+    /** One program and coverage level as Dealer_Code_Lookup and State_Set_Guide have it today. */
+    public class ProgramRow {
+        @AuraEnabled public String client;
+        @AuraEnabled public String product;
+        @AuraEnabled public String coverageLevel;
+        @AuraEnabled public String rateSet;
+        @AuraEnabled public String optionSets;
+        @AuraEnabled public String surchargeSets;
+        @AuraEnabled public String stateSet;
+        @AuraEnabled public String classGuide;
+    }
+
+    public class WizardData {
+        /** Distinct programs from the current Dealer_Code_Lookup version. */
+        @AuraEnabled public List<ProgramRow> programs = new List<ProgramRow>();
+        /** State sets from the current State_Set_Guide version (product, client, coverage level => state set). */
+        @AuraEnabled public List<ProgramRow> stateSets = new List<ProgramRow>();
+        /** Coverage level name => record Id. */
+        @AuraEnabled public Map<String, Id> coverageLevelIds = new Map<String, Id>();
+        @AuraEnabled public List<String> warnings = new List<String>();
+    }
+
+    /** What the wizard's dropdowns are built from. No callouts. */
+    @AuraEnabled
+    public static WizardData wizardData() {
+        WizardData d = new WizardData();
+        try {
+            Set<String> seen = new Set<String>();
+            for (Map<String, Object> r : ProgramSetupSourceService.currentRows(ProgramSetupSourceService.LOOKUP_MATRIX)) {
+                ProgramRow p = new ProgramRow();
+                p.client = text(r, 'Client');
+                p.product = text(r, 'Product');
+                p.coverageLevel = text(r, 'CoverageLevel');
+                p.rateSet = text(r, 'RateSet');
+                p.optionSets = text(r, 'OptionSets');
+                p.surchargeSets = text(r, 'SurchargeSets');
+                p.stateSet = text(r, 'StateSet');
+                p.classGuide = text(r, 'ClassGuide');
+                String key = String.join(new List<String>{ p.client, p.product, p.coverageLevel, p.rateSet,
+                    p.optionSets, p.surchargeSets, p.stateSet, p.classGuide }, '|');
+                if (seen.add(key)) {
+                    d.programs.add(p);
+                }
+            }
+        } catch (Exception e) {
+            d.warnings.add('Dealer_Code_Lookup: ' + e.getMessage());
+        }
+        try {
+            for (Map<String, Object> r : ProgramSetupSourceService.currentRows(ProgramSetupSourceService.STATE_MATRIX)) {
+                ProgramRow p = new ProgramRow();
+                p.client = text(r, 'Client');
+                p.product = text(r, 'Product');
+                p.coverageLevel = text(r, 'CoverageLevel');
+                p.stateSet = text(r, 'StateSet');
+                d.stateSets.add(p);
+            }
+        } catch (Exception e) {
+            d.warnings.add('State_Set_Guide: ' + e.getMessage());
+        }
+        for (Coverage_Level__c c : [SELECT Id, Name FROM Coverage_Level__c WITH USER_MODE ORDER BY Name LIMIT 2000]) {
+            d.coverageLevelIds.put(c.Name, c.Id);
+        }
+        return d;
+    }
+
+    /** Routes of one expression set's current version: 'set value|coverage level' => matrix (reads the set: a callout). */
+    @AuraEnabled
+    public static Map<String, String> routes(String setName) {
+        try {
+            if (!new Set<String>{ 'Rate_Sets', 'Options_Sets', 'Surcharge_Sets' }.contains(setName)) {
+                throw new ControllerException('Unknown expression set: ' + setName);
+            }
+            return ProgramSetupExpressionSetService.routes(setName);
+        } catch (Exception e) {
+            throw error(e);
+        }
+    }
+
+    /** Creates or updates the setup's details (only the fields the first screen edits). Returns its Id. */
+    @AuraEnabled
+    public static Id saveSetup(Program_Setup__c setup) {
+        try {
+            if (setup.Id != null) {
+                notRunning(setup.Id);
+            }
+            Map<String, Object> fields = setup.getPopulatedFieldsAsMap();
+            Program_Setup__c rec = new Program_Setup__c(Id = setup.Id);
+            for (String f : EDITABLE_FIELDS) {
+                rec.put(f, fields.containsKey(f) ? fields.get(f) : null);
+            }
+            if (rec.Id == null) {
+                Database.insert(rec, AccessLevel.USER_MODE);
+            } else {
+                Database.update(rec, AccessLevel.USER_MODE);
+            }
+            return rec.Id;
+        } catch (Exception e) {
+            throw error(e);
+        }
+    }
+
+    /** The setup fields the first screen edits (a save clears the ones it doesn't send, e.g. hidden fields). */
+    private static final List<String> EDITABLE_FIELDS = new List<String>{
+        'Setup_Type__c', 'Contract_Type__c', 'Effective_Date__c', 'Client__c', 'New_Client_Name__c',
+        'New_Client_Account_Number__c', 'Source_Product__c', 'Product__c', 'Rate_Set__c', 'Option_Set__c',
+        'Surcharge_Set__c', 'State_Set__c', 'Class_Guide__c', 'Notes__c', 'Matrix_Types__c'
+    };
+
+    private static String text(Map<String, Object> row, String key) {
+        Object v = row.get(key);
+        return v == null ? null : String.valueOf(v);
     }
 
     /** The steps the user can pick, in run order. */

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Class_Guide_NameMaxLength</fullName>
+    <active>true</active>
+    <description>VIN Class stores the guide name in a 50-character field (Class_Guide_Name__c), which rating reads.</description>
+    <errorConditionFormula>LEN(Name) &gt; 50</errorConditionFormula>
+    <errorDisplayField>Name</errorDisplayField>
+    <errorMessage>Class Guide Name can be at most 50 characters. Shorten the name.</errorMessage>
+</ValidationRule>

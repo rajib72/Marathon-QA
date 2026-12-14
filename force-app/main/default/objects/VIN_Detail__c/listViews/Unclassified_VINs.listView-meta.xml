@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Unclassified_VINs</fullName>
+    <columns>NAME</columns>
+    <columns>VIN_SIGNI_PATTRN_MASK__c</columns>
+    <columns>Ethnicity__c</columns>
+    <columns>MAK_NM__c</columns>
+    <columns>MDL_DESC__c</columns>
+    <columns>MDL_YR__c</columns>
+    <columns>Unclassified_Guides__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Unclassified_Guides__c</field>
+        <operation>notEqual</operation>
+    </filters>
+    <label>Unclassified VINs</label>
+</ListView>

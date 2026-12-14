@@ -1,26 +1,59 @@
 import { LightningElement, api, wire } from 'lwc';
 import { getRecord } from 'lightning/uiRecordApi';
 import getTableConfig from '@salesforce/apex/ContractSummaryTableController.getTableConfig';
+import getAllocationTotals from '@salesforce/apex/ContractSummaryTableController.getAllocationTotals';
 
 // MIB-130: contract fee and commission summary table (Commissions or Funding).
 // Layout from custom metadata; values through Lightning Data Service, so
 // field-level security applies (a field the user can't see shows blank).
+// The Funding table's Funding and ROP columns are the contract's funding (P)
+// and ROP (R) allocation totals by descriptor, read from Apex in user mode.
 export default class ContractFinancialSummaryTable extends LightningElement {
-    @api recordId;
     @api tableName = 'Commissions';
 
     config;
     record;
+    allocationTotals;
     error;
+    _recordId;
+    _allocationsRequested;
+
+    @api
+    get recordId() {
+        return this._recordId;
+    }
+    set recordId(value) {
+        this._recordId = value;
+        this.loadAllocations();
+    }
 
     @wire(getTableConfig, { tableName: '$tableName' })
     wiredConfig({ data, error }) {
         if (data) {
             this.config = data;
             this.error = undefined;
+            this.loadAllocations();
         } else if (error) {
             this.error = error;
         }
+    }
+
+    get hasAllocationColumns() {
+        return !!this.config && Object.keys(this.config.allocationColumns || {}).length > 0;
+    }
+
+    loadAllocations() {
+        if (!this.hasAllocationColumns || !this._recordId || this._allocationsRequested === this._recordId) {
+            return;
+        }
+        this._allocationsRequested = this._recordId;
+        getAllocationTotals({ contractId: this._recordId })
+            .then((result) => {
+                this.allocationTotals = result;
+            })
+            .catch((error) => {
+                this.error = error;
+            });
     }
 
     // optionalFields: a field the user can't read is left out instead of failing the whole record
@@ -51,21 +84,30 @@ export default class ContractFinancialSummaryTable extends LightningElement {
     }
 
     get loading() {
-        return !this.error && (!this.config || !this.record);
+        return !this.error && (!this.config || !this.record || (this.hasAllocationColumns && !this.allocationTotals));
+    }
+
+    cellValue(row, col) {
+        const allocationType = this.config.allocationColumns ? this.config.allocationColumns[col] : undefined;
+        if (allocationType) {
+            const totals = this.allocationTotals && this.allocationTotals.totals ? this.allocationTotals.totals[row.label] : undefined;
+            const amount = totals ? totals[allocationType] : undefined;
+            return amount !== null && amount !== undefined ? Number(amount) : null;
+        }
+        const apiName = row.fields[col];
+        const field = apiName ? this.record.fields[apiName] : undefined;
+        return field && field.value !== null && field.value !== undefined ? Number(field.value) : null;
     }
 
     get rows() {
-        if (!this.config || !this.record) {
+        if (this.loading || this.error) {
             return [];
         }
-        const fields = this.record.fields;
         const rows = [];
         this.config.rows.forEach((row) => {
             let hasValue = false;
             const cells = this.config.columns.map((col) => {
-                const apiName = row.fields[col];
-                const field = apiName ? fields[apiName] : undefined;
-                const value = field && field.value !== null && field.value !== undefined ? Number(field.value) : null;
+                const value = this.cellValue(row, col);
                 if (value !== null && !Number.isNaN(value) && value !== 0) {
                     hasValue = true;
                 }

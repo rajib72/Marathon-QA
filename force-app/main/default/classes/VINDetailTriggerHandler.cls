@@ -2,18 +2,99 @@
 * @author Waidehee Kuradkar
 * @dateModified 2025-05-19
 * @description Trigger Handler on Vin Detail object
+* MIB-150 (2026-12): when Class_Guide_Setting.Default.Rule_Engine_Ingestion__c is ticked, new and
+* changed VIN Details are classified by the Class Rules engine (ClassificationEngine) instead of the
+* look-alike copy below: inline for up to Inline_Limit__c rows per transaction, otherwise flagged
+* Classification_Pending__c and classified by ClassGuideApplyBatch. While the switch is off, the
+* look-alike copy runs exactly as before. Saves made by the engine itself are ignored.
 */
 public class VINDetailTriggerHandler {
+
+    // ---------------------------------------------------------------- MIB-150 hand-off
+
+    /** VIN Details classified inline so far in this transaction. A Data Loader / Bulk API batch arrives as several
+     *  200-row trigger chunks in one transaction, so the limit must count across chunks. */
+    @TestVisible static Integer inlineCount = 0;
+
+    public static void handleBeforeInsert(List<VIN_Detail__c> newVinDetailRecords){
+        if(ClassificationEngine.isRunning || !ClassificationEngine.ingestionEnabled()){
+            return;
+        }
+        for(VIN_Detail__c rec : newVinDetailRecords){
+            rec.Classification_Pending__c = true;
+        }
+    }
+
+    public static void handleBeforeUpdate(List<VIN_Detail__c> newVinDetailRecords, Map<Id,VIN_Detail__c> oldVinDetailMap){
+        if(ClassificationEngine.isRunning || !ClassificationEngine.ingestionEnabled()){
+            return;
+        }
+        for(VIN_Detail__c rec : newVinDetailRecords){
+            VIN_Detail__c old = oldVinDetailMap.get(rec.Id);
+            for(String f : ClassificationEngine.VIN_CRITERIA_FIELDS){
+                if(ClassificationEngine.differs(rec.get(f), old.get(f))){
+                    rec.Classification_Pending__c = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Classifies the flagged VIN Details inline when the transaction is small enough, otherwise hands them to the background job.
+    @TestVisible
+    static void classifyAfterSave(List<VIN_Detail__c> newVinDetailRecords){
+        List<Id> pendingIds = new List<Id>();
+        for(VIN_Detail__c rec : newVinDetailRecords){
+            if(rec.Classification_Pending__c == true){
+                pendingIds.add(rec.Id);
+            }
+        }
+        if(pendingIds.isEmpty()){
+            return;
+        }
+        Boolean canRunInline = inlineCount + pendingIds.size() <= ClassificationEngine.inlineLimit() && !System.isBatch() && !System.isFuture();
+        if(canRunInline){
+            inlineCount += pendingIds.size();
+            try{
+                List<VIN_Detail__c> vins = Database.query('SELECT ' + ClassificationEngine.vinSelectList() + ' FROM VIN_Detail__c WHERE Id IN :pendingIds');
+                ClassificationEngine.classify(vins, ClassificationEngine.activeGuides(null), false);
+                return;
+            }
+            catch(Exception e){
+                QDX_Log.error('VIN Detail inline classification failed, left for the background job: ' + e.getMessage() + ' line ' + e.getLineNumber());
+                QDX_Log.publish();
+            }
+        }
+        ClassGuideApplyBatch.dispatch(true);
+    }
+
+    // ---------------------------------------------------------------- after insert / update
+
     public static void handleAfterInsert(List<VIN_Detail__c> newVinDetailRecords,  Map<Id,VIN_Detail__c> oldVinDetailMap, Boolean isUpdate){ 
+        if(ClassificationEngine.isRunning){
+            return;
+        }
+        if(ClassificationEngine.ingestionEnabled()){
+            classifyAfterSave(newVinDetailRecords);
+            return;
+        }
         createVinClasses(newVinDetailRecords, isUpdate);
     }
     
     public static void handleAfterUpdate(List<VIN_Detail__c> newVinDetailRecords,  Map<Id,VIN_Detail__c> oldVinDetailMap, Boolean isUpdate){ 
+        if(ClassificationEngine.isRunning){
+            return;
+        }
+        if(ClassificationEngine.ingestionEnabled()){
+            classifyAfterSave(newVinDetailRecords);
+            return;
+        }
         createVinClasses(newVinDetailRecords, isUpdate);
     }
     
     // Creates new VinClass Records for  the new Vin Detail records. Finds best possible match for the new Vin Detail records.
     // Once match is found, fetches associated Vin Class Record and clone them to create unique Vin Class records for new vin detail record.
+    // MIB-150: legacy path, used only while Rule_Engine_Ingestion__c is off. To be removed after the switch-over.
     public static void createVinClasses(List<VIN_Detail__c> newVinDetailRecords, Boolean isUpdate){
         try{
             Set<String> allEthnicity = new Set<String> ();

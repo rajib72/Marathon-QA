@@ -7,6 +7,7 @@
 * DATE         AUTHOR                      Change Description
 * ----------   --------------------        ---------------------------------------------
 * 2026-11-23   (developer)                 MIB-93 Estimate line-item reading, initial version
+* 2026-12-09   (developer)                 MIB-94 Claim Item check no longer depends on picklist order
 ******************************************************************************************/
 @isTest
 private class EstimateExtractionTest {
@@ -242,15 +243,23 @@ private class EstimateExtractionTest {
 
         List<ClaimItem> items = [
             SELECT Detail_Type__c, Job_Number__c, Coverage_Level_Detail__c, Loss_Description__c, Part_Number__c, Status__c
-            FROM ClaimItem WHERE ClaimId = :c.Id ORDER BY Detail_Type__c
+            FROM ClaimItem WHERE ClaimId = :c.Id
         ];
         Assert.areEqual(2, items.size());
-        Assert.areEqual('Labor', items[0].Detail_Type__c);
-        Assert.areEqual('1', items[0].Job_Number__c);
-        Assert.isNotNull(items[0].Coverage_Level_Detail__c);
-        Assert.isNotNull(items[0].Loss_Description__c);
-        Assert.areEqual('24279064', items[1].Part_Number__c);
-        Assert.areEqual('Requested', items[1].Status__c);
+        // Found by type, not by ORDER BY: a picklist sorts in its value order, which differs by org
+        Map<String, ClaimItem> byType = new Map<String, ClaimItem>();
+        for (ClaimItem item : items) {
+            byType.put(item.Detail_Type__c, item);
+        }
+        ClaimItem labor = byType.get('Labor');
+        ClaimItem part = byType.get('Part');
+        Assert.isNotNull(labor, 'Labor line created');
+        Assert.isNotNull(part, 'Part line created');
+        Assert.areEqual('1', labor.Job_Number__c);
+        Assert.isNotNull(labor.Coverage_Level_Detail__c);
+        Assert.isNotNull(labor.Loss_Description__c);
+        Assert.areEqual('24279064', part.Part_Number__c);
+        Assert.areEqual('Requested', part.Status__c);
 
         Estimate_Extraction__c after = [SELECT Status__c, Claim_Items_Created__c FROM Estimate_Extraction__c WHERE Id = :ex.Id];
         Assert.areEqual(EstimateExtractionService.STATUS_CREATED, after.Status__c);

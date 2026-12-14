@@ -1,11 +1,14 @@
 /**
-
 * @author: Saurabh Rawat
-
-* @dateModified: 2024-07-04
-
-* @description: Utility class to handle ROP alloations and logic
-
+* @dateModified: 11-12-2026
+* @ModifiedBy: Swastika Dey
+* @description: This class manages Return of Premium (ROP) Allocation
+* processing for Insurance Policies. Enhanced to distribute the Reserve
+* ROP amount across multiple Reinsurance Companies based on the original
+* Reserve Funding Allocations, without requiring Allocation Codes.
+* Ensures accurate currency rounding, financial reconciliation, and
+* compatibility with Reinstatement and Funded_Reserve__c calculations
+* while preserving existing non-Reserve ROP Allocation functionality.
 */
 
 public with sharing class RopAllocationUtilityCtrl {
@@ -1079,8 +1082,8 @@ public with sharing class RopAllocationUtilityCtrl {
 * The latest NON-NULL maximum for each code is authoritative, while every
 * Funding amount for that code contributes to its funded total.
 *
-* Reserve remains a SINGLE balancing ROP row and Admin Cancel Fee remains
-* a separate standalone allocation; neither is returned by this helper.
+* Reserve and Admin Cancel Fee are handled separately; neither is returned
+* by this helper. Configured Reserve may have multiple balancing rows.
 */
     @TestVisible
     private static List<Allocation__c> buildNonReserveReturnsByCode(
@@ -1096,6 +1099,8 @@ public with sharing class RopAllocationUtilityCtrl {
         List<Id> orderedCodeIds = new List<Id>();
         
         for (Allocation__c paid : fundingRows) {
+            // Configuration-based Reserve rows are processed separately.
+            if (paid.Descriptor__c == 'Reserve' && paid.Allocation_Code__c == null) continue;
             if (paid.Allocation_Code__c == null) {
                 throw new RopAllocationIntegrityException(
                     'Refundable Funding allocation has no Allocation Code: ' + paid.Id
@@ -1159,6 +1164,54 @@ public with sharing class RopAllocationUtilityCtrl {
         return results;
     }
     
+    // Use original stored maximum amounts as weights; never re-read mutable configuration.
+    @TestVisible
+    private static List<Allocation__c> buildConfiguredReserveReturns(
+        Id contractId, List<Allocation__c> fundingRows, Decimal reserveAmount
+    ) {
+        List<Allocation__c> result = new List<Allocation__c>();
+        reserveAmount = roundCurrency(reserveAmount);
+        if (reserveAmount == 0) return result;
+        Map<String, Decimal> maximumByPayee = new Map<String, Decimal>();
+        Map<String, String> nameByPayee = new Map<String, String>();
+        List<String> orderedPayees = new List<String>();
+        for (Allocation__c paid : fundingRows) {
+            if (String.isBlank(paid.Payee__c) || paid.Max_Allocation_Amount__c == null ||
+                paid.Max_Allocation_Amount__c < 0) {
+                throw new RopAllocationIntegrityException('Invalid configured Reserve source: ' + paid.Id);
+            }
+            String key = paid.Payee__c.trim().toLowerCase();
+            Decimal maximum = roundCurrency(paid.Max_Allocation_Amount__c);
+            if (!maximumByPayee.containsKey(key)) {
+                orderedPayees.add(key);
+                nameByPayee.put(key, paid.Payee__c);
+            } else if (maximumByPayee.get(key) != maximum) {
+                throw new RopAllocationIntegrityException('Inconsistent Reserve maximum for Payee ' + paid.Payee__c);
+            }
+            maximumByPayee.put(key, maximum);
+        }
+        Decimal totalMaximum = 0;
+        for (String key : orderedPayees) totalMaximum += maximumByPayee.get(key);
+        if (totalMaximum <= 0) throw new RopAllocationIntegrityException('Missing positive Reserve maximum for Contract ' + contractId);
+        Decimal cumulative = 0;
+        Decimal allocated = 0;
+        for (String key : orderedPayees) {
+            cumulative += maximumByPayee.get(key);
+            Decimal target = roundCurrency(reserveAmount * cumulative / totalMaximum);
+            Decimal share = roundCurrency(target - allocated);
+            allocated = target;
+            if (share == 0) continue;
+            result.add(new Allocation__c(
+                Contract__c = contractId, Descriptor__c = 'Reserve',
+                Allocation_Code__c = null, Payee__c = nameByPayee.get(key),
+                Allocation_Amount__c = share, Max_Allocation_Amount__c = null,
+                Payment_Return__c = ROP_PAYMENT_RETURN, is_Expense__c = false
+            ));
+        }
+        if (allocated != reserveAmount) throw new RopAllocationIntegrityException('Reserve ROP reconciliation failed for Contract ' + contractId);
+        return result;
+    }
+
     public static void processContracts(List<ROP__c> ropRecords) {
         
         if (ropRecords == null || ropRecords.isEmpty()) return;
@@ -1247,7 +1300,7 @@ public with sharing class RopAllocationUtilityCtrl {
             
             Map<Id, InsurancePolicy> contractsByContractId = new Map<Id, InsurancePolicy>([
                 
-                SELECT Id, Earned_Percent__c, Earned_Reserve__c, Refund_Percent__c, Reinstatement_Date__c, 
+                SELECT Id, Client__c, Product__c, Sale_Date__c, Earned_Percent__c, Earned_Reserve__c, Refund_Percent__c, Reinstatement_Date__c, 
                 
                 Cancel_Fee__c, ROP_Amount__c, Applied_ROP_Amount__c, Admin_Cost__c, Agent_Commision__c, ARF_Fee__c, 
                 
@@ -1272,6 +1325,8 @@ public with sharing class RopAllocationUtilityCtrl {
             Map<Id, List<Allocation__c>> refundableFundingByContract =
                 new Map<Id, List<Allocation__c>>();
             Map<Id, Boolean> hasReserveFunding = new Map<Id, Boolean>();
+            Map<Id, List<Allocation__c>> configuredReserveFunding = new Map<Id, List<Allocation__c>>();
+            Set<Id> historicalCodedReserve = new Set<Id>();
             
             // Retain the original reinstatement boundary: ignore P rows
             // created before Reinstatement_Date__c for a reinstated Contract.
@@ -1288,16 +1343,30 @@ public with sharing class RopAllocationUtilityCtrl {
                 SELECT Id, Allocation_Amount__c, Name, Descriptor__c,
                 Allocation_Code__r.Priority__c, Allocation_Code__c,
                 Contract__c, CreatedDate, Payment_Return__c,
-                Code_Refundable__c, Max_Allocation_Amount__c
+                Code_Refundable__c, Max_Allocation_Amount__c, Payee__c
                 FROM Allocation__c
                 WHERE Contract__c IN :contractIds
                 AND Payment_Return__c = 'P'
-                AND Code_Refundable__c = 'Y'
+                AND (Code_Refundable__c = 'Y' OR Descriptor__c = 'Reserve')
                 ORDER BY Contract__c ASC, Allocation_Code__r.Priority__c ASC,
                 CreatedDate ASC, Id ASC
             ];
             
             for (Allocation__c paid : allAllocations) {
+                // Read the original company maximums across Funding cycles.
+                // Reinstatement creates mirror rows, not new company percentages.
+                if (paid.Descriptor__c == 'Reserve') {
+                    if (paid.Allocation_Code__c != null) historicalCodedReserve.add(paid.Contract__c);
+                    else if (String.isNotBlank(paid.Payee__c)) {
+                        if (!configuredReserveFunding.containsKey(paid.Contract__c))
+                            configuredReserveFunding.put(paid.Contract__c, new List<Allocation__c>());
+                        configuredReserveFunding.get(paid.Contract__c).add(paid);
+                        hasReserveFunding.put(paid.Contract__c, true);
+                        continue;
+                    }
+                }
+                // Preserve original eligibility for historical and non-Reserve rows.
+                if (paid.Code_Refundable__c != 'Y') continue;
                 Datetime reinstateDate =
                     contractReinstateDateMap.get(paid.Contract__c);
                 if (reinstateDate != null && paid.CreatedDate < reinstateDate) {
@@ -1314,6 +1383,17 @@ public with sharing class RopAllocationUtilityCtrl {
                 }
             }
             
+            // If a configured Contract has not yet created a Reserve P row,
+            // do not silently create an unassigned balancing Reserve return.
+            List<InsurancePolicy> contractsWithoutReserveSource = new List<InsurancePolicy>();
+            for (InsurancePolicy policy : contractsByContractId.values()) {
+                if (!historicalCodedReserve.contains(policy.Id) &&
+                    !configuredReserveFunding.containsKey(policy.Id)) {
+                    contractsWithoutReserveSource.add(policy);
+                }
+            }
+            Map<Id, Reinsurance_Allocation_Configuration__c> configsWithoutReserveSource =
+                ContractAllocationUtilityCtrl.loadReserveConfigurations(contractsWithoutReserveSource);
             List<Allocation__c> newAllocations = new List<Allocation__c>();
             
             
@@ -1515,8 +1595,17 @@ contractId
                     
                     Decimal reserveAmount = roundCurrency(-ropAmountTotal - nonReserveTotal);
                     
-                    // Reserve remains one balancing row, with no Allocation Code.
-                    if (reserveAmount != 0) {
+                    // Configuration-based Reserve uses one balancing row per company.
+                    // Contracts with historical coded Reserve retain their previous path.
+                    if (configuredReserveFunding.containsKey(contractId)) {
+                        if (historicalCodedReserve.contains(contractId))
+                            throw new RopAllocationIntegrityException('Mixed Reserve structures for Contract ' + contractId);
+                        contractAllocations.addAll(buildConfiguredReserveReturns(
+                            contractId, configuredReserveFunding.get(contractId), reserveAmount
+                        ));
+                    } else if (reserveAmount != 0) {
+                        if (configsWithoutReserveSource.containsKey(contractId))
+                            throw new RopAllocationIntegrityException('Configured Reserve Funding source missing for Contract ' + contractId);
                         contractAllocations.add(new Allocation__c(
                             Contract__c = contractId,
                             Descriptor__c = 'Reserve',

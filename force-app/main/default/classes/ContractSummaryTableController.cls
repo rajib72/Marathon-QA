@@ -3,8 +3,10 @@
  * Contract_Summary_Field__mdt (one record per fee or commission type, with the
  * contract field for each column), for the LWC contractFinancialSummaryTable.
  *
- * Only the layout comes from Apex. The amounts are read by the component through
- * Lightning Data Service, so field-level security applies to every value.
+ * The contract field amounts are read by the component through Lightning Data
+ * Service, so field-level security applies to every value. The Funding table's
+ * Funding and ROP columns are totals of the contract's Allocation__c records
+ * (P = funding, R = ROP) by Descriptor__c, read in user mode by getAllocationTotals.
  */
 public with sharing class ContractSummaryTableController {
 
@@ -12,7 +14,14 @@ public with sharing class ContractSummaryTableController {
     @TestVisible
     private static final Map<String, List<String>> COLUMNS = new Map<String, List<String>>{
         'Commissions' => new List<String>{ 'Written', 'Cancel', 'Net', 'Earned', 'Unearned' },
-        'Funding' => new List<String>{ 'Net Funded', 'Receivable' }
+        'Funding' => new List<String>{ 'Funding', 'ROP', 'Net Funded', 'Receivable' }
+    };
+
+    // Columns filled from allocation totals (not contract fields): column -> Payment_Return__c value
+    @TestVisible
+    private static final Map<String, String> ALLOCATION_COLUMNS = new Map<String, String>{
+        'Funding' => 'P',
+        'ROP' => 'R'
     };
 
     // Column -> custom metadata field holding the contract field API name
@@ -29,6 +38,8 @@ public with sharing class ContractSummaryTableController {
     public class SummaryTable {
         @AuraEnabled public String name;
         @AuraEnabled public List<String> columns = new List<String>();
+        // Columns whose values come from getAllocationTotals (column -> P or R)
+        @AuraEnabled public Map<String, String> allocationColumns = new Map<String, String>();
         @AuraEnabled public List<SummaryRow> rows = new List<SummaryRow>();
     }
 
@@ -37,6 +48,13 @@ public with sharing class ContractSummaryTableController {
         @AuraEnabled public Decimal rowOrder;
         // column name -> contract field API name (a column with no field is left out)
         @AuraEnabled public Map<String, String> fields = new Map<String, String>();
+    }
+
+    public class AllocationTotals {
+        // false when the user can't read Allocation__c or its fields; the columns then show blank
+        @AuraEnabled public Boolean accessible = true;
+        // Descriptor__c (matches the row label) -> P or R -> total Allocation_Amount__c
+        @AuraEnabled public Map<String, Map<String, Decimal>> totals = new Map<String, Map<String, Decimal>>();
     }
 
     /**
@@ -58,13 +76,19 @@ public with sharing class ContractSummaryTableController {
             row.label = rowConfig.MasterLabel;
             row.rowOrder = rowConfig.Row_Order__c;
             for (String column : COLUMNS.get(tableName)) {
+                if (!COLUMN_FIELDS.containsKey(column)) {
+                    continue; // allocation column, filled by getAllocationTotals
+                }
                 String apiName = (String) rowConfig.get(COLUMN_FIELDS.get(column));
                 if (String.isNotBlank(apiName) && contractFields.containsKey(apiName.trim().toLowerCase())) {
                     row.fields.put(column, apiName.trim());
                 }
             }
-            // A type is in this table only when at least one of its columns is filled
-            if (!row.fields.isEmpty()) {
+            // A type is in this table when at least one of its field columns is filled, or when
+            // it is marked Show In Funding Table and this table has allocation columns
+            // (for example Admin Cancel Fee: Funding and ROP totals only)
+            Boolean allocationOnlyRow = rowConfig.Show_In_Funding_Table__c && hasAllocationColumns(tableName);
+            if (!row.fields.isEmpty() || allocationOnlyRow) {
                 rows.add(row);
             }
         }
@@ -72,8 +96,58 @@ public with sharing class ContractSummaryTableController {
         SummaryTable table = new SummaryTable();
         table.name = tableName;
         table.columns.addAll(COLUMNS.get(tableName));
+        for (String column : table.columns) {
+            if (ALLOCATION_COLUMNS.containsKey(column)) {
+                table.allocationColumns.put(column, ALLOCATION_COLUMNS.get(column));
+            }
+        }
         table.rows = sortRows(rows);
         return table;
+    }
+
+    /**
+     * Totals of the contract's funding (P) and ROP (R) allocations by Descriptor__c.
+     * Runs in user mode, so sharing and field-level security apply. Not cacheable,
+     * so a page refresh shows allocations created since the last view.
+     */
+    @AuraEnabled
+    public static AllocationTotals getAllocationTotals(Id contractId) {
+        AllocationTotals result = new AllocationTotals();
+        if (contractId == null) {
+            return result;
+        }
+        List<String> paymentReturn = ALLOCATION_COLUMNS.values();
+        try {
+            for (AggregateResult ar : [
+                SELECT Descriptor__c descriptor, Payment_Return__c pr, SUM(Allocation_Amount__c) amount
+                FROM Allocation__c
+                WHERE Contract__c = :contractId
+                    AND Payment_Return__c IN :paymentReturn
+                    AND Descriptor__c != null
+                WITH USER_MODE
+                GROUP BY Descriptor__c, Payment_Return__c
+            ]) {
+                String descriptor = (String) ar.get('descriptor');
+                if (!result.totals.containsKey(descriptor)) {
+                    result.totals.put(descriptor, new Map<String, Decimal>());
+                }
+                result.totals.get(descriptor).put((String) ar.get('pr'), (Decimal) ar.get('amount'));
+            }
+        } catch (System.QueryException e) {
+            // No access to Allocation__c or one of its fields: show the columns blank
+            result.accessible = false;
+            result.totals.clear();
+        }
+        return result;
+    }
+
+    private static Boolean hasAllocationColumns(String tableName) {
+        for (String column : COLUMNS.get(tableName)) {
+            if (ALLOCATION_COLUMNS.containsKey(column)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<SummaryRow> sortRows(List<SummaryRow> rows) {

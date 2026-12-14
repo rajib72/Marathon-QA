@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Partner__c</fullName>
+    <description>The partner this class guide rates for. Copied to each VIN Class the guide creates.</description>
+    <inlineHelpText>The partner this guide rates for. Copied to its VIN Classes.</inlineHelpText>
+    <label>Partner</label>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>HealthCAR</fullName>
+                <default>false</default>
+                <label>HealthCAR</label>
+            </value>
+            <value>
+                <fullName>Amtrust</fullName>
+                <default>false</default>
+                <label>Amtrust</label>
+            </value>
+            <value>
+                <fullName>MBI</fullName>
+                <default>false</default>
+                <label>MBI</label>
+            </value>
+            <value>
+                <fullName>Secure One</fullName>
+                <default>false</default>
+                <label>Secure One</label>
+            </value>
+            <value>
+                <fullName>Endurance</fullName>
+                <default>false</default>
+                <label>Endurance</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

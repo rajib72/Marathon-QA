@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Unclassified_Guides__c</fullName>
+    <description>MIB-150. Active class guides with no matching rule for this VIN, separated by semicolons. Set by the classification engine.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Active guides where no rule matches this VIN.</inlineHelpText>
+    <label>Unclassified Guides</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

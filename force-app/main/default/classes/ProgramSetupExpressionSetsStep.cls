@@ -57,13 +57,17 @@ public with sharing class ProgramSetupExpressionSetsStep extends ProgramSetupSte
             String newCoverage = ProgramSetupMatricesStep.coverageName(cov);
             Map<String, String> source;
             for (String kind : ProgramSetupMatricesStep.KINDS.keySet()) {
-                if (kind == 'Surcharge' && c.setup.Contract_Type__c == 'Home') {
+                if ((kind == 'Surcharge' && c.setup.Contract_Type__c == 'Home')
+                        || ProgramSetupMatricesStep.kindNotChosen(c.setup, kind)) {
                     continue;
                 }
                 List<String> k = ProgramSetupMatricesStep.KINDS.get(kind);
                 String setName = k[0];
                 try {
                     String matrix = (String) cov.get(k[1]);
+                    if (String.isBlank(matrix) && c.setup.Setup_Type__c == 'Partial') {
+                        continue; // Partial change: kinds without a matrix are left as they are
+                    }
                     if (String.isBlank(matrix)) {
                         throw new StepException('no ' + kind + ' Matrix on the coverage (run the Matrices step first)');
                     }

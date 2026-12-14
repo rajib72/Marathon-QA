@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rule_Engine_Ingestion__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>When ticked, new and changed VIN Details are classified by the Class Rules engine and the old look-alike copy is skipped. Leave off until the migration has been reviewed and switched over.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>Tick only after the class guide migration is switched over.</inlineHelpText>
+    <label>Rule Engine for VIN Ingestion</label>
+    <type>Checkbox</type>
+</CustomField>

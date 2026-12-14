@@ -27,6 +27,10 @@
         <value xsi:type="xsd:double">40.0</value>
     </values>
     <values>
+        <field>Show_In_Funding_Table__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
         <field>Unearned_Field__c</field>
         <value xsi:type="xsd:string">Broker_Commission_Unearned__c</value>
     </values>

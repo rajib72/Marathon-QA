@@ -1,8 +1,15 @@
 /**
 * @author: Saurabh Rawat
-* @dateModified 16-07-2026
-* @ModifiedBy Raj Sekhar Mukherjee
-* @description: This class manages the allocation of contracts based on insurance policies, dealing with various aspects like fetching and assigning priorities, and handling financial distributions accordingly.
+* @dateModified: 11-12-2026
+* @ModifiedBy: Swastika Dey
+* @description: This class manages Contract Funding Allocations based on
+* Insurance Policies and Allocation priorities. Enhanced to create distinct
+* Reserve Allocations using the Reinsurance Allocation Configuration Table
+* based on the Contract Sale Date, configured Reinsurance Companies, and
+* Allocation Percentages. Handles positive and negative Funding,
+* Reinstatement recovery, company-wise Reserve balances, accurate currency
+* rounding, and Funded_Reserve__c reconciliation while preserving existing
+* non-Reserve Allocation functionality.
 */
 public with sharing class ContractAllocationUtilityCtrl {
     // QA trace context. Null for legacy/direct callers; no financial effect.
@@ -155,6 +162,229 @@ public with sharing class ContractAllocationUtilityCtrl {
     private static final String RESERVE_PACK_DESCRIPTOR =
         'Reserve Pack';
     
+    // Configuration-based Reserve enhancement (standard non-DSI, non-M2M funding).
+    public class ReserveConfigurationException extends Exception {}
+    private static final String RESERVE_DESCRIPTOR = 'Reserve';
+
+    private class ReserveBucket {
+        String payee;
+        Decimal percentage;
+        Decimal maximum;
+        ReserveBucket(String name, Decimal share) {
+            payee = name;
+            percentage = share;
+            maximum = 0;
+        }
+    }
+
+    private static Boolean isCodeFreeReserve(Allocation__c row) {
+        return row != null && row.Descriptor__c == RESERVE_DESCRIPTOR &&
+            row.Allocation_Code__c == null && String.isNotBlank(row.Payee__c);
+    }
+
+    public static Map<Id, Reinsurance_Allocation_Configuration__c> loadReserveConfigurations(
+        List<InsurancePolicy> policies
+    ) {
+        Map<Id, Reinsurance_Allocation_Configuration__c> result =
+            new Map<Id, Reinsurance_Allocation_Configuration__c>();
+        Set<Id> clients = new Set<Id>();
+        Set<String> products = new Set<String>();
+        Date firstSale;
+        Date lastSale;
+        for (InsurancePolicy policy : policies) {
+            if (policy.Client__c == null || String.isBlank(policy.Product__c) ||
+                policy.Sale_Date__c == null) continue;
+            clients.add(policy.Client__c);
+            products.add(policy.Product__c);
+            if (firstSale == null || policy.Sale_Date__c < firstSale) firstSale = policy.Sale_Date__c;
+            if (lastSale == null || policy.Sale_Date__c > lastSale) lastSale = policy.Sale_Date__c;
+        }
+        if (clients.isEmpty()) return result;
+        List<Reinsurance_Allocation_Configuration__c> configurations = [
+            SELECT Id, Name, Account__c, Product__c, Start_Date__c, End_Date__c,
+                Reinsurance_Company_1__c, Reinsurance_Company_2__c,
+                Reinsurance_Company_3__c, Reinsurance_Company_4__c,
+                Reinsurance_Company_5__c, Allocation_Percentage_1__c,
+                Allocation_Percentage_2__c, Allocation_Percentage_3__c,
+                Allocation_Percentage_4__c, Allocation_Percentage_5__c
+            FROM Reinsurance_Allocation_Configuration__c
+            WHERE Active__c = true AND Account__c IN :clients AND Product__c IN :products
+            AND Start_Date__c <= :lastSale
+            AND (End_Date__c = null OR End_Date__c >= :firstSale)
+        ];
+        for (InsurancePolicy policy : policies) {
+            for (Reinsurance_Allocation_Configuration__c config : configurations) {
+                if (policy.Sale_Date__c == null || config.Account__c != policy.Client__c ||
+                    config.Product__c != policy.Product__c ||
+                    config.Start_Date__c > policy.Sale_Date__c ||
+                    (config.End_Date__c != null && config.End_Date__c < policy.Sale_Date__c)) continue;
+                if (result.containsKey(policy.Id)) {
+                    throw new ReserveConfigurationException('Overlapping Reinsurance configurations for Contract ' + policy.Id);
+                }
+                result.put(policy.Id, config);
+            }
+        }
+        return result;
+    }
+
+    private static List<ReserveBucket> buildReserveBuckets(
+        InsurancePolicy policy, Reinsurance_Allocation_Configuration__c config
+    ) {
+        if (config == null || policy.Written_Reserve__c == null || policy.Written_Reserve__c < 0) {
+            throw new ReserveConfigurationException('Missing Reinsurance configuration or invalid Written Reserve for Contract ' + policy.Id);
+        }
+        List<ReserveBucket> buckets = new List<ReserveBucket>();
+        Set<String> payees = new Set<String>();
+        Decimal total = 0;
+        for (Integer slot = 1; slot <= 5; slot++) {
+            String payee = (String)config.get('Reinsurance_Company_' + slot + '__c');
+            Decimal share = (Decimal)config.get('Allocation_Percentage_' + slot + '__c');
+            if (share == null) share = 0;
+            if (String.isBlank(payee) && share == 0) continue;
+            if (String.isBlank(payee) || share <= 0 || share > 100 ||
+                !payees.add(normalizeRecoveryValue(payee))) {
+                throw new ReserveConfigurationException('Invalid or duplicate Reinsurance company/percentage: ' + config.Name + ', slot ' + slot);
+            }
+            buckets.add(new ReserveBucket(payee.trim(), share));
+            total += share;
+        }
+        if (total != 100) throw new ReserveConfigurationException('Reinsurance percentages must total 100: ' + config.Name);
+        Decimal cumulative = 0;
+        Decimal previous = 0;
+        Decimal written = roundCurrency(policy.Written_Reserve__c);
+        for (ReserveBucket bucket : buckets) {
+            cumulative += bucket.percentage;
+            Decimal target = roundCurrency(written * cumulative / 100);
+            bucket.maximum = target - previous;
+            previous = target;
+        }
+        return buckets;
+    }
+
+    // Sum persisted and staged signed movements, not repeated maximum values.
+    private static Map<String, Decimal> reserveBalances(
+        Id contractId, List<Allocation__c> history, List<Allocation__c> staged
+    ) {
+        Map<String, Decimal> result = new Map<String, Decimal>();
+        List<Allocation__c> rows = new List<Allocation__c>();
+        if (history != null) rows.addAll(history);
+        if (staged != null) rows.addAll(staged);
+        for (Allocation__c row : rows) {
+            if (row.Contract__c != contractId || !isCodeFreeReserve(row)) continue;
+            if (row.Allocation_Amount__c == null) throw new ReserveConfigurationException('Missing Reserve amount: ' + row.Id);
+            String key = normalizeRecoveryValue(row.Payee__c);
+            result.put(key, roundCurrency((result.containsKey(key) ? result.get(key) : 0) + row.Allocation_Amount__c));
+        }
+        return result;
+    }
+
+    // Weighted, capacity-limited split. Each pass either allocates the remainder
+    // or exhausts at least one bucket. Cumulative rounding reconciles each pass.
+    @TestVisible
+    private static List<Decimal> splitConfiguredReserve(
+        Decimal amount, List<Decimal> weights, List<Decimal> capacities
+    ) {
+        List<Decimal> result = new List<Decimal>();
+        List<Decimal> room = new List<Decimal>();
+        Decimal totalCapacity = 0;
+        for (Decimal capacity : capacities) {
+            Decimal available = Math.max(0, roundCurrency(capacity));
+            room.add(available);
+            totalCapacity += available;
+            result.add(0);
+        }
+        Decimal left = Math.min(roundCurrency(amount), totalCapacity);
+        while (left > 0) {
+            Decimal totalWeight = 0;
+            for (Integer i = 0; i < room.size(); i++) {
+                if (room[i] > 0) totalWeight += weights[i];
+            }
+            if (totalWeight <= 0) throw new ReserveConfigurationException('No eligible Reserve split weights.');
+            Decimal passAmount = left;
+            Decimal cumulativeWeight = 0;
+            Decimal previousTarget = 0;
+            for (Integer i = 0; i < room.size(); i++) {
+                if (room[i] <= 0) continue;
+                cumulativeWeight += weights[i];
+                Decimal target = roundCurrency(passAmount * cumulativeWeight / totalWeight);
+                Decimal share = Math.min(room[i], target - previousTarget);
+                previousTarget = target;
+                result[i] += share;
+                room[i] -= share;
+                left -= share;
+            }
+            if (left == passAmount) throw new ReserveConfigurationException('Reserve split made no progress.');
+        }
+        return result;
+    }
+
+    private static Decimal createConfiguredReserveMovements(
+        InsurancePolicy policy, List<ReserveBucket> buckets,
+        List<Allocation__c> history, List<Allocation__c> staged,
+        Decimal amount, Boolean reverseFunding
+    ) {
+        Map<String, Decimal> balances = reserveBalances(policy.Id, history, staged);
+        Map<String, Decimal> previousMaximum = new Map<String, Decimal>();
+        List<Allocation__c> rows = new List<Allocation__c>();
+        if (history != null) rows.addAll(history);
+        rows.addAll(staged);
+        for (Allocation__c row : rows) {
+            if (row.Contract__c == policy.Id && isCodeFreeReserve(row) &&
+                row.Payment_Return__c == 'P' && row.Max_Allocation_Amount__c != null) {
+                previousMaximum.put(normalizeRecoveryValue(row.Payee__c), roundCurrency(row.Max_Allocation_Amount__c));
+            }
+        }
+        List<Decimal> weights = new List<Decimal>();
+        List<Decimal> capacities = new List<Decimal>();
+        Set<String> configuredPayees = new Set<String>();
+        for (ReserveBucket bucket : buckets) {
+            String key = normalizeRecoveryValue(bucket.payee);
+            configuredPayees.add(key);
+            if (previousMaximum.containsKey(key) && previousMaximum.get(key) != bucket.maximum) {
+                throw new ReserveConfigurationException('Reserve maximum changed for existing Payee ' + bucket.payee + ', Contract ' + policy.Id);
+            }
+            Decimal balance = balances.containsKey(key) ? balances.get(key) : 0;
+            weights.add(bucket.percentage);
+            capacities.add(reverseFunding ? Math.max(0, balance) : Math.max(0, bucket.maximum - balance));
+        }
+        for (String key : balances.keySet()) {
+            if (!configuredPayees.contains(key)) throw new ReserveConfigurationException('Existing Reserve Payee is absent from configuration: ' + key);
+        }
+        List<Decimal> shares = splitConfiguredReserve(Math.abs(amount), weights, capacities);
+        Decimal allocated = 0;
+        for (Integer i = 0; i < buckets.size(); i++) {
+            if (shares[i] == 0) continue;
+            ReserveBucket bucket = buckets[i];
+            staged.add(new Allocation__c(
+                Contract__c = policy.Id, Descriptor__c = RESERVE_DESCRIPTOR,
+                Allocation_Code__c = null, Payee__c = bucket.payee,
+                Payment_Return__c = reverseFunding ? 'R' : 'P',
+                Allocation_Amount__c = reverseFunding ? -shares[i] : shares[i],
+                Max_Allocation_Amount__c = bucket.maximum, is_Expense__c = false
+            ));
+            allocated += shares[i];
+        }
+        return roundCurrency(allocated);
+    }
+
+    private static void reconcileConfiguredReserve(
+        Map<Id, InsurancePolicy> contracts, Set<Id> configuredContracts
+    ) {
+        Set<Id> ids = new Set<Id>();
+        for (Id contractId : contracts.keySet()) {
+            if (configuredContracts.contains(contractId)) ids.add(contractId);
+        }
+        if (ids.isEmpty()) return;
+        for (Id contractId : ids) contracts.get(contractId).Funded_Reserve__c = 0;
+        for (AggregateResult row : [
+            SELECT Contract__c contractId, SUM(Allocation_Amount__c) total
+            FROM Allocation__c WHERE Contract__c IN :ids AND Descriptor__c = 'Reserve'
+            GROUP BY Contract__c
+        ]) {
+            contracts.get((Id)row.get('contractId')).Funded_Reserve__c = roundCurrency((Decimal)row.get('total'));
+        }
+    }
+
     // Fetches program codes and related rating record IDs.
     public static map<String, List<String>> fillProgramCodeDetails(Set<String> programCodeSet){
         Map<String, List<String>> ratingRecordIdsMap = new Map<String, List<String>>();
@@ -825,6 +1055,15 @@ public with sharing class ContractAllocationUtilityCtrl {
                 }
             }
             
+            // Keep historical coded Reserve buckets intact; new contracts must not
+            // have a Reserve Code overwrite a non-Reserve code at the same priority.
+            Set<Id> contractsWithCodedReserve = new Set<Id>();
+            for (AggregateResult row : [
+                SELECT Contract__c contractId FROM Allocation__c
+                WHERE Contract__c IN :contractIds AND Descriptor__c = 'Reserve'
+                AND Allocation_Code__c != null GROUP BY Contract__c
+            ]) contractsWithCodedReserve.add((Id)row.get('contractId'));
+
             // Include 'Include All' in carrier and state sets to cover broader matches
             insuranceCarriers.add(UtilityClass.INCLUDE_ALL);
             insuranceCarriers.remove(null);
@@ -866,6 +1105,7 @@ public with sharing class ContractAllocationUtilityCtrl {
                 // Process allocation codes and organize them into maps
                 for (Allocation_Code__c allocCode : allocationCodes) {
                     for (InsurancePolicy policy : insurancePolicies) {
+                        if (allocCode.Descriptor__c == RESERVE_DESCRIPTOR && !contractsWithCodedReserve.contains(policy.Id)) continue;
                         if(allocCode.Start_Date__c <= policy.Sale_Date__c 
                            && (allocCode.End_Date__c == null || allocCode.End_Date__c >= policy.Sale_Date__c)){
                                
@@ -2208,6 +2448,34 @@ private static void reconcileFundedReservePack(
                 
             }
             
+            // Select new Reserve processing only for contracts without historical coded Reserve.
+            Set<Id> historicalCodedReserve = new Set<Id>();
+            Set<Id> historicalConfiguredReserve = new Set<Id>();
+            Set<Id> unassignedReserveHistory = new Set<Id>();
+            for (Allocation__c row : allocationList) {
+                if (row.Descriptor__c != RESERVE_DESCRIPTOR) continue;
+                if (row.Allocation_Code__c != null) historicalCodedReserve.add(row.Contract__c);
+                else if (isCodeFreeReserve(row) && row.Payment_Return__c == 'P')
+                    historicalConfiguredReserve.add(row.Contract__c);
+                else if (String.isBlank(row.Payee__c) && roundCurrency(row.Allocation_Amount__c) != 0)
+                    unassignedReserveHistory.add(row.Contract__c);
+            }
+            List<InsurancePolicy> configurationCandidates = new List<InsurancePolicy>();
+            Set<Id> configuredContracts = new Set<Id>();
+            for (InsurancePolicy policy : insurancePolicies) {
+                if (historicalCodedReserve.contains(policy.Id)) {
+                    if (historicalConfiguredReserve.contains(policy.Id))
+                        throw new ReserveConfigurationException('Mixed historical Reserve structures for Contract ' + policy.Id);
+                    continue;
+                }
+                if (unassignedReserveHistory.contains(policy.Id))
+                    throw new ReserveConfigurationException('Unassigned historical Reserve requires review for Contract ' + policy.Id);
+                configurationCandidates.add(policy);
+                configuredContracts.add(policy.Id);
+            }
+            Map<Id, Reinsurance_Allocation_Configuration__c> reserveConfigurations =
+                loadReserveConfigurations(configurationCandidates);
+
             // --- 3. Reserve allocations (for Reserve Split logic)
             Map<Id, Decimal> reserveAllocationSums = new Map<Id, Decimal>();
             List<Allocation__c> reserveAllocations = [
@@ -2267,6 +2535,7 @@ latestROPByContractId.put(rop.Contract__c, rop);
                     }
                     InsurancePolicy currentContract = contractMap.get(contractId);
                     Datetime reinstateDate = contractReinstateDateMap.get(contractId);
+                    Integer firstNewAllocation = allocationsToInsert.size();
                     Decimal remainingFunding =
                         processReinstatementRecovery(
                             
@@ -2307,6 +2576,23 @@ latestROPByContractId.put(rop.Contract__c, rop);
                     // NEGATIVE FUNDING
                     // =====================================================
                     
+                    if (remainingFunding < 0 && configuredContracts.contains(contractId)) {
+                        Decimal reversed = createConfiguredReserveMovements(
+                            currentContract, buildReserveBuckets(currentContract, reserveConfigurations.get(contractId)),
+                            allocationListByContractId.get(contractId), allocationsToInsert,
+                            remainingFunding, true
+                        );
+                        if (reversed != Math.abs(remainingFunding))
+                            throw new ReserveConfigurationException('Insufficient Reserve balance for negative Funding ' + funding.Id);
+                        funding.Time_Processed__c = System.now();
+                        stampFundingAllocationResult(funding);
+                        fundingRecordsToUpdate.add(funding);
+                        currentContract.DLRS_Total_Funded_Amount_from_Funding__c =
+                            (currentContract.DLRS_Total_Funded_Amount_from_Funding__c == null ? 0 :
+                             currentContract.DLRS_Total_Funded_Amount_from_Funding__c) + funding.Funded_Amount__c;
+                        contractsToUpdateMap.put(contractId, currentContract);
+                        continue;
+                    }
                     if (remainingFunding < 0) {
                         
                         Decimal remainingToReverse =
@@ -2442,7 +2728,8 @@ latestROPByContractId.put(rop.Contract__c, rop);
                     }
                     
                     // Skip contracts with no allocation codes
-                    if (!allocPriorityByContractId.containsKey(contractId)) continue;
+                    if (!allocPriorityByContractId.containsKey(contractId) &&
+                        !configuredContracts.contains(contractId)) continue;
                     
                     // --- 6A. Handle ROP adjustment logic
                     /*if (reinstateDate != null && !ropHandledContracts.contains(contractId)) {
@@ -2480,7 +2767,8 @@ ropHandledContracts.add(contractId);
                     
                     // --- 6B. Handle standard funding allocation
                     if (reinstateDate == null || funding.CreatedDate >= reinstateDate) {
-                        Map<Integer, Allocation_Code__c> allocCodes = allocPriorityByContractId.get(contractId);
+                        Map<Integer, Allocation_Code__c> allocCodes = allocPriorityByContractId.containsKey(contractId)
+                            ? allocPriorityByContractId.get(contractId) : new Map<Integer, Allocation_Code__c>();
                         List<Integer> sortedPriorities = new List<Integer>(allocCodes.keySet());
                         sortedPriorities.sort();
                         
@@ -2489,6 +2777,7 @@ ropHandledContracts.add(contractId);
                         for (Integer priority : sortedPriorities) {
                             Allocation_Code__c allocCode = allocCodes.get(priority);
                             if (allocCode == null) continue;
+                            if (configuredContracts.contains(contractId) && allocCode.Descriptor__c == RESERVE_DESCRIPTOR) continue;
                             
                             if (allocCode.Allocation_Type__c == 'Reserve Split') {
                                 reserveSplits.add(allocCode);
@@ -2531,6 +2820,7 @@ ropHandledContracts.add(contractId);
                                 existing = 0;
                             }
                             Decimal allocAmount = Math.min(remainingFunding, maxAmount - existing);
+                            if (configuredContracts.contains(contractId)) allocAmount = roundCurrency(allocAmount);
                             if (allocAmount > 0) {
                                 allocationsToInsert.add(new Allocation__c(
                                     Allocation_Amount__c = allocAmount,
@@ -2777,6 +3067,25 @@ ropHandledContracts.add(contractId);
                             }
                         }
                         
+                        // Configuration-based Reserve is funded only after all other allocations.
+                        if (configuredContracts.contains(contractId) && remainingFunding > 0) {
+                            Decimal allocatedReserve = createConfiguredReserveMovements(
+                                currentContract, buildReserveBuckets(currentContract, reserveConfigurations.get(contractId)),
+                                allocationListByContractId.get(contractId), allocationsToInsert,
+                                remainingFunding, false
+                            );
+                            remainingFunding = roundCurrency(remainingFunding - allocatedReserve);
+                            if (remainingFunding != 0)
+                                throw new ReserveConfigurationException('Funding exceeds configured Reserve capacity for Funding ' + funding.Id);
+                        }
+                        // Check this Funding alone, including any recovery rows.
+                        if (configuredContracts.contains(contractId)) {
+                            Decimal planned = 0;
+                            for (Integer i = firstNewAllocation; i < allocationsToInsert.size(); i++)
+                                planned += roundCurrency(allocationsToInsert[i].Allocation_Amount__c);
+                            if (roundCurrency(planned) != roundCurrency(funding.Funded_Amount__c))
+                                throw new ReserveConfigurationException('Funding allocation total mismatch: ' + funding.Id);
+                        }
                         // After all allocations & calculations succeed
                         if (allocationsToInsert.size() > 0 || funding.Funded_Amount__c != 0) {
                             funding.Time_Processed__c = System.now();
@@ -2849,6 +3158,7 @@ updateContractAllocationFields(
 reconcileFundedReservePack(
     contractsToUpdateMap
 );
+reconcileConfiguredReserve(contractsToUpdateMap, configuredContracts);
 
 if (!contractsToUpdateMap.isEmpty()){
     Database.update(
@@ -3168,6 +3478,18 @@ if (!contractsToUpdateMap.isEmpty()){
             );
         
         if (fundingDifference != 0) {
+            // A company-specific ROP must be mirrored exactly, not reallocated.
+            for (Allocation__c source : recoverySourceAllocations) {
+                if (isCodeFreeReserve(source)) {
+                    for (Allocation__c paid : (contractAllAllocations == null
+                        ? new List<Allocation__c>() : contractAllAllocations)) {
+                        if (isCodeFreeReserve(paid) && paid.Payment_Return__c == 'P' &&
+                            normalizeRecoveryValue(paid.Payee__c) == normalizeRecoveryValue(source.Payee__c)) {
+                            throw new ReserveConfigurationException('Configured Reserve reinstatement Funding mismatch: ' + funding.Id);
+                        }
+                    }
+                }
+            }
             QDX_LOG.error(
                 'Reinstatement recovery skipped because Funding does not exactly ' +
                 'match the signed ROP allocation total.' +
@@ -3236,7 +3558,21 @@ if (!contractsToUpdateMap.isEmpty()){
             
             Allocation_Code__c targetAllocationCode;
             
-            if (!isAdminCancelFee) {
+            // Only a matching historical code-free Funding row identifies a new Reserve ROP.
+            Boolean isConfigurationReserve = false;
+            Decimal originalReserveMaximum;
+            if (isCodeFreeReserve(rAlloc) && contractAllAllocations != null) {
+                for (Allocation__c paid : contractAllAllocations) {
+                    if (paid.Contract__c == contractRecord.Id && isCodeFreeReserve(paid) &&
+                        paid.Payment_Return__c == 'P' && paid.CreatedDate <= rAlloc.CreatedDate &&
+                        normalizeRecoveryValue(paid.Payee__c) == normalizeRecoveryValue(rAlloc.Payee__c) &&
+                        paid.Max_Allocation_Amount__c != null) {
+                        isConfigurationReserve = true;
+                        originalReserveMaximum = paid.Max_Allocation_Amount__c;
+                    }
+                }
+            }
+            if (!isAdminCancelFee && !isConfigurationReserve) {
                 
                 targetAllocationCode =
                     resolveRecoveryAllocationCode(
@@ -3268,7 +3604,7 @@ if (!contractsToUpdateMap.isEmpty()){
             Id allocationCodeId;
             String allocationCodeName;
             
-            if (isAdminCancelFee) {
+            if (isAdminCancelFee || isConfigurationReserve) {
                 
                 /*
 * Admin Cancel Fee intentionally has no Allocation Code.
@@ -3353,7 +3689,9 @@ if (!contractsToUpdateMap.isEmpty()){
                     
                     Decimal maxAllocationAmount;
             
-            if (isAdminCancelFee) {
+            if (isConfigurationReserve) {
+                maxAllocationAmount = originalReserveMaximum;
+            } else if (isAdminCancelFee) {
                 
                 /*
 * Exact reverse mirror:
@@ -3725,7 +4063,11 @@ if (!contractsToUpdateMap.isEmpty()){
         return allocationRecord != null
             && allocationRecord.Payment_Return__c == 'R'
             && allocationRecord.Allocation_Amount__c != null
-            && allocationRecord.Allocation_Amount__c != 0;
+            && allocationRecord.Allocation_Amount__c != 0
+            // Code-free negative Funding movements retain their configured maximum;
+            // ROP returns have a null maximum and alone are eligible for recovery.
+            && !(isCodeFreeReserve(allocationRecord) &&
+                 allocationRecord.Max_Allocation_Amount__c != null);
     }
     
     /**
@@ -3941,6 +4283,7 @@ if (!contractsToUpdateMap.isEmpty()){
                 FROM Allocation__c
                 WHERE Contract__c IN :contractsToUpdateMap.keySet() 
                 AND Allocation_Code__r.Descriptor__c != 'Reserve' 
+                AND (Descriptor__c != 'Reserve' OR Allocation_Code__c != null)
                 and Payment_Return__c  ='P'
             ];
             

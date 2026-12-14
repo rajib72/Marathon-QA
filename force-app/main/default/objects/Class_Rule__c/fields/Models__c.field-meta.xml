@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Models__c</fullName>
+    <description>Criterion: Models (VIN_Detail__c.MDL_DESC__c). Blank = all models of the makes (less specific). Values separated by semicolons; matching ignores case. (blank) matches an empty VIN Detail value.</description>
+    <inlineHelpText>Models (VIN_Detail__c.MDL_DESC__c). Leave empty for all models of the makes. Separate values with semicolons.</inlineHelpText>
+    <label>Models</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

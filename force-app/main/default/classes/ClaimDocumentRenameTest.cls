@@ -9,6 +9,7 @@
 * 2026-12-07   (developer)                 MIB-99 Initial version
 * 2026-12-07   (developer)                 MIB-99 No Claim inserts; test-only access switch
 * 2026-12-09   (developer)                 MIB-99 Files already in S3 can't be renamed
+* 2026-12-09   (developer)                 MIB-99 "Without permission" test runs as a new user
 ******************************************************************************************/
 @isTest
 private class ClaimDocumentRenameTest {
@@ -197,13 +198,17 @@ private class ClaimDocumentRenameTest {
     static void refusedWithoutPermission() {
         Account parent = getParent();
         ContentVersion version = getClaimVersion(parent.Id);
-
-        // Running user without the rename permission set
+        // A new user without the rename permission set. Not the running (deploy) user: where its
+        // permission set group includes Claims Rename Documents (UAT since 2026-12-09), it can rename.
+        User other = standardUser('nrn');
         giveAccess(true, true);
-        Test.startTest();
-        System.assertEquals(false, ClaimDocumentController.canRenameDocuments());
-        System.assertEquals(ClaimDocumentController.ERR_NO_RENAME, expectError(parent.Id, version.Id, 'New name'));
-        Test.stopTest();
+
+        System.runAs(other) {
+            Test.startTest();
+            System.assertEquals(false, ClaimDocumentController.canRenameDocuments());
+            System.assertEquals(ClaimDocumentController.ERR_NO_RENAME, expectError(parent.Id, version.Id, 'New name'));
+            Test.stopTest();
+        }
         System.assertEquals('TSOP1', getClaimVersion(parent.Id).Title, 'Not renamed');
     }
 

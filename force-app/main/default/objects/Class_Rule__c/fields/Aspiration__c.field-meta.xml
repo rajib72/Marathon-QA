@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Aspiration__c</fullName>
+    <description>Criterion: Aspiration: Normally Aspirated, Supercharged, Turbocharged (from the two VIN Detail aspiration checkboxes). Values separated by semicolons; matching ignores case. Empty criterion = any value.</description>
+    <inlineHelpText>Normally Aspirated, Supercharged and/or Turbocharged. Separate values with semicolons.</inlineHelpText>
+    <label>Aspiration</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

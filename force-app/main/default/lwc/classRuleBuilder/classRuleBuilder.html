@@ -1,0 +1,120 @@
+<template>
+    <lightning-quick-action-panel header={title}>
+        <template lwc:if={loading}>
+            <lightning-spinner alternative-text="Loading"></lightning-spinner>
+        </template>
+        <template lwc:if={busy}>
+            <lightning-spinner alternative-text="Working" size="small"></lightning-spinner>
+        </template>
+
+        <template lwc:if={error}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+                <span>{error}</span>
+            </div>
+        </template>
+
+        <template lwc:if={saved}>
+            <div class="slds-box slds-theme_shade slds-m-bottom_small">
+                <p>{statusText}</p>
+            </div>
+        </template>
+        <template lwc:else>
+            <!-- Scope -->
+            <div class="slds-grid slds-gutters slds-wrap">
+                <div class="slds-col slds-size_1-of-2">
+                    <lightning-combobox label="Ethnicity" required value={ethnicity} options={ethnicityOptions}
+                        onchange={handleEthnicity} placeholder="Pick an ethnicity"></lightning-combobox>
+                </div>
+                <div class="slds-col slds-size_1-of-4">
+                    <lightning-input label="Class" required max-length="5" value={cls} onchange={handleClass}></lightning-input>
+                </div>
+                <div class="slds-col slds-size_1-of-4 slds-p-top_large">
+                    <lightning-input type="checkbox" label="Active" checked={active} onchange={handleActive}></lightning-input>
+                </div>
+            </div>
+
+            <lightning-dual-listbox class="slds-m-top_small" label="Makes" source-label="Available (VINs)"
+                selected-label="In this rule" options={makeOptions} value={makes} onchange={handleMakes}
+                required disable-reordering size="6"></lightning-dual-listbox>
+
+            <div class="slds-m-top_small">
+                <lightning-input type="checkbox" label="All models of these makes (less specific)" checked={allModels}
+                    onchange={handleAllModels} disabled={noScope}></lightning-input>
+            </div>
+            <template lwc:if={showModels}>
+                <lightning-dual-listbox label="Models" source-label="Available (VINs)" selected-label="In this rule"
+                    options={modelOptions} value={models} onchange={handleModels} disable-reordering
+                    size="6"></lightning-dual-listbox>
+            </template>
+
+            <!-- More criteria -->
+            <lightning-accordion allow-multiple-sections-open class="slds-m-top_small">
+                <lightning-accordion-section name="more" label="More criteria (optional)">
+                    <p class="slds-text-body_small slds-m-bottom_x-small">
+                        Each filled-in criterion makes the rule more specific. Values and counts come from the VINs that
+                        match everything else you picked. "(blank)" matches VINs with no value.
+                    </p>
+                    <template for:each={more} for:item="m">
+                        <div key={m.field} class="slds-m-bottom_small">
+                            <template lwc:if={m.loaded}>
+                                <lightning-dual-listbox label={m.label} source-label="Available (VINs)"
+                                    selected-label="In this rule" options={m.options} value={m.values}
+                                    data-field={m.field} onchange={handleMoreValues} disable-reordering
+                                    size="4"></lightning-dual-listbox>
+                            </template>
+                            <template lwc:else>
+                                <div class="slds-grid slds-grid_vertical-align-center">
+                                    <span class="slds-text-title slds-m-right_small">{m.label}</span>
+                                    <lightning-button label="Show values" variant="base" data-field={m.field}
+                                        onclick={handleLoadField} disabled={noScope}></lightning-button>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <lightning-checkbox-group label="Aspiration" options={aspirationOptions} value={aspiration}
+                        onchange={handleAspiration}></lightning-checkbox-group>
+                    <lightning-input class="slds-m-top_small" label="VIN Prefixes (Squish VIN starts with; separate with semicolons)"
+                        value={prefixes} onchange={handlePrefixes}></lightning-input>
+                </lightning-accordion-section>
+            </lightning-accordion>
+
+            <!-- Preview -->
+            <div class="slds-m-top_medium">
+                <lightning-button label="Preview matches" onclick={handlePreview} disabled={noScope}></lightning-button>
+            </div>
+            <template lwc:if={result}>
+                <div class="slds-m-top_small">
+                    <p class="slds-text-heading_small">{matchText}</p>
+                    <template lwc:if={hasOverlaps}>
+                        <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-top_x-small" role="alert">
+                            <div>
+                                <p>Overlaps rules of the same specificity. Narrow a rule or add a criterion before saving it as active:</p>
+                                <ul class="slds-list_dotted">
+                                    <template for:each={overlapLines} for:item="o">
+                                        <li key={o.key}>{o.text}</li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </div>
+                    </template>
+                    <template lwc:if={result.overlapCheckIncomplete}>
+                        <p class="slds-text-color_weak slds-m-top_x-small">Only the first 40 similar rules were checked for overlaps.</p>
+                    </template>
+                    <template lwc:if={hasSample}>
+                        <p class="slds-text-title slds-m-top_small">Examples (newest model years)</p>
+                        <lightning-datatable key-field="Id" data={sampleRows} columns={sampleColumns}
+                            hide-checkbox-column></lightning-datatable>
+                    </template>
+                </div>
+            </template>
+        </template>
+
+        <div slot="footer">
+            <lightning-button label="Close" onclick={handleClose}></lightning-button>
+            <template lwc:if={notSaved}>
+                <lightning-button class="slds-m-left_x-small" variant="brand" label="Save rule" onclick={handleSave}
+                    disabled={cantSave}></lightning-button>
+            </template>
+        </div>
+    </lightning-quick-action-panel>
+</template>

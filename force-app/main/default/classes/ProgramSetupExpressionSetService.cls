@@ -61,7 +61,7 @@ public with sharing class ProgramSetupExpressionSetService {
     @TestVisible private static List<ExpressionSetVersion> testUpdates;
     /** Test hook: set name => routing key (set value + '|' + coverage) => matrix. */
     @TestVisible private static Map<String, Map<String, String>> testRouting;
-    private static Map<String, String> definitionCache = new Map<String, String>();
+    private static Map<String, Map<String, String>> routeCache = new Map<String, Map<String, String>>();
 
     // ------------------------------------------------------------------ add a program (callouts)
 
@@ -197,31 +197,67 @@ public with sharing class ProgramSetupExpressionSetService {
 
     /**
      * The matrix the current version of setName looks up for (setValue, coverage), or null when that
-     * program and coverage level isn't routed. Reads the expression set once per transaction.
+     * program and coverage level isn't routed.
      */
     public static String matrixFor(String setName, String setValue, String coverage) {
+        return routes(setName).get(setValue + '|' + coverage);
+    }
+
+    /**
+     * Every route in the current version of setName: 'set value|coverage level' => matrix. Read once per
+     * transaction. A condition with two text values is stored under both orders, so the lookup doesn't
+     * depend on which value the condition names first.
+     */
+    public static Map<String, String> routes(String setName) {
         if (testRouting != null) {
             Map<String, String> r = testRouting.get(setName);
-            return r == null ? null : r.get(setValue + '|' + coverage);
+            return r == null ? new Map<String, String>() : r;
         }
-        if (!definitionCache.containsKey(setName)) {
-            definitionCache.put(setName, ProgramSetupApi.readMetadata('ExpressionSetDefinition', setName));
+        if (routeCache.containsKey(setName)) {
+            return routeCache.get(setName);
         }
-        String def = definitionCache.get(setName);
+        String def = ProgramSetupApi.readMetadata('ExpressionSetDefinition', setName);
         if (def == null) {
             throw new ExpressionSetException('Expression set not found: ' + setName);
         }
+        Map<String, String> out = new Map<String, String>();
         String versionXml = ProgramSetupApi.findBlock(def, 'versions', '<fullName>' + baseVersion(setName).apiName + '</fullName>');
-        if (versionXml == null) {
-            return null;
+        if (versionXml != null) {
+            List<String> steps = ProgramSetupApi.blocks(versionXml, 'steps');
+            Map<String, String> matrixByParent = new Map<String, String>();
+            for (String st : steps) {
+                if (st.contains('<stepType>BusinessKnowledgeModel</stepType>')) {
+                    String parent = ProgramSetupApi.firstValue(st, 'parentStep', null);
+                    if (parent != null) {
+                        matrixByParent.put(parent, ProgramSetupApi.firstValue(st, 'decisionTableName', stepName(st)));
+                    }
+                }
+            }
+            Pattern p = Pattern.compile('&apos;(.*?)&apos;');
+            for (String st : steps) {
+                if (!st.contains('<stepType>AdvancedCondition</stepType>')) {
+                    continue;
+                }
+                String matrix = matrixByParent.get(stepName(st));
+                if (matrix == null) {
+                    continue;
+                }
+                List<String> values = new List<String>();
+                Matcher m = p.matcher(st);
+                while (m.find()) {
+                    String v = m.group(1).replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&');
+                    if (!values.contains(v)) {
+                        values.add(v);
+                    }
+                }
+                if (values.size() == 2) {
+                    out.put(values[0] + '|' + values[1], matrix);
+                    out.put(values[1] + '|' + values[0], matrix);
+                }
+            }
         }
-        List<String> steps = ProgramSetupApi.blocks(versionXml, 'steps');
-        String cond = conditionStep(steps, setValue, coverage);
-        if (cond == null) {
-            return null;
-        }
-        String bkm = childStep(steps, stepName(cond));
-        return bkm == null ? null : ProgramSetupApi.firstValue(bkm, 'decisionTableName', stepName(bkm));
+        routeCache.put(setName, out);
+        return out;
     }
 
     // ------------------------------------------------------------------ step helpers

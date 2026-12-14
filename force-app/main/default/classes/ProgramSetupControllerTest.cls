@@ -110,4 +110,66 @@ private class ProgramSetupControllerTest {
             Assert.areEqual('In_Progress', ProgramSetupController.load(ps.Id).setup.Status__c);
         }
     }
+
+    @isTest
+    static void wizardDataBuildsTheDropdownSources() {
+        System.runAs(wizardUser()) {
+            ProgramSetupSourceService.testMatrixRows = new Map<String, List<Map<String, Object>>>{
+                'Dealer_Code_Lookup' => new List<Map<String, Object>>{
+                    new Map<String, Object>{ 'DealerProgramId' => '1', 'Client' => 'C1', 'Product' => 'Prod A',
+                        'CoverageLevel' => 'Gold', 'RateSet' => 'R1', 'OptionSets' => 'O1', 'SurchargeSets' => 'S1',
+                        'StateSet' => 'ST1', 'ClassGuide' => 'CG1' },
+                    new Map<String, Object>{ 'DealerProgramId' => '2', 'Client' => 'C1', 'Product' => 'Prod A',
+                        'CoverageLevel' => 'Gold', 'RateSet' => 'R1', 'OptionSets' => 'O1', 'SurchargeSets' => 'S1',
+                        'StateSet' => 'ST1', 'ClassGuide' => 'CG1' }
+                },
+                'State_Set_Guide' => new List<Map<String, Object>>{
+                    new Map<String, Object>{ 'Product' => 'Prod A', 'Client' => 'C1', 'CoverageLevel' => 'Gold', 'StateSet' => 'ST1' }
+                }
+            };
+            ProgramSetupController.WizardData d = ProgramSetupController.wizardData();
+            Assert.areEqual(1, d.programs.size(), 'Two dealer programs, same program: one row');
+            Assert.areEqual('R1', d.programs[0].rateSet);
+            Assert.areEqual(1, d.stateSets.size());
+            Assert.areEqual('ST1', d.stateSets[0].stateSet);
+            Assert.isTrue(d.warnings.isEmpty(), String.valueOf(d.warnings));
+        }
+    }
+
+    @isTest
+    static void routesComeFromTheExpressionSet() {
+        System.runAs(wizardUser()) {
+            ProgramSetupExpressionSetService.testRouting = new Map<String, Map<String, String>>{
+                'Rate_Sets' => new Map<String, String>{ 'R1|Gold' => 'Mx_Gold' }
+            };
+            Assert.areEqual('Mx_Gold', ProgramSetupController.routes('Rate_Sets').get('R1|Gold'));
+            try {
+                ProgramSetupController.routes('Something_Else');
+                Assert.fail('Only the three set expression sets');
+            } catch (AuraHandledException e) {
+                Assert.isTrue(e.getMessage().contains('Unknown expression set'), e.getMessage());
+            }
+        }
+    }
+
+    @isTest
+    static void saveSetupCreatesAndClearsHiddenFields() {
+        System.runAs(wizardUser()) {
+            Id id = ProgramSetupController.saveSetup(new Program_Setup__c(Setup_Type__c = 'New_Client',
+                Contract_Type__c = 'Auto', Effective_Date__c = Date.newInstance(2027, 1, 1),
+                New_Client_Name__c = 'Test Client', Rate_Set__c = 'R1'));
+            Program_Setup__c saved = [SELECT Status__c, New_Client_Name__c, Rate_Set__c FROM Program_Setup__c WHERE Id = :id];
+            Assert.areEqual('Draft', saved.Status__c);
+            Assert.areEqual('Test Client', saved.New_Client_Name__c);
+
+            // Switched to Partial: the screen no longer sends the new client name or sets.
+            ProgramSetupController.saveSetup(new Program_Setup__c(Id = id, Setup_Type__c = 'Partial',
+                Contract_Type__c = 'Auto', Effective_Date__c = Date.newInstance(2027, 1, 1), Source_Product__c = 'Prod A'));
+            saved = [SELECT Setup_Type__c, New_Client_Name__c, Rate_Set__c, Source_Product__c FROM Program_Setup__c WHERE Id = :id];
+            Assert.areEqual('Partial', saved.Setup_Type__c);
+            Assert.isNull(saved.New_Client_Name__c);
+            Assert.isNull(saved.Rate_Set__c);
+            Assert.areEqual('Prod A', saved.Source_Product__c);
+        }
+    }
 }

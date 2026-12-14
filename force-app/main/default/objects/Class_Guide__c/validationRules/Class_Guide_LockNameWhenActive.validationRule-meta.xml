@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Class_Guide_LockNameWhenActive</fullName>
+    <active>true</active>
+    <description>Rating finds VIN Classes by guide name, so an active guide can&apos;t be renamed.</description>
+    <errorConditionFormula>AND(ISCHANGED(Name), PRIORVALUE(Active__c))</errorConditionFormula>
+    <errorDisplayField>Name</errorDisplayField>
+    <errorMessage>Deactivate the guide before renaming it; rating looks up classes by this name. After renaming, activate it again to re-apply.</errorMessage>
+</ValidationRule>

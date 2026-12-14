@@ -1,0 +1,43 @@
+<template>
+    <lightning-quick-action-panel header="Differences Report">
+        <template lwc:if={error}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+                <span>{error}</span>
+            </div>
+        </template>
+        <template lwc:if={loading}>
+            <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+        </template>
+        <template lwc:if={info}>
+            <p class="slds-m-bottom_small">
+                A dry run: checks every VIN against this guide's {info.activeRuleCount} active rules and compares the
+                result with the classes rating reads today for "{info.guideName}". Nothing is saved on VIN Classes.
+                The result is a CSV file on this guide, grouped by outcome, make and model.
+            </p>
+            <template lwc:if={info.running}>
+                <p class="slds-text-color_weak slds-m-bottom_small">A differences report is running now. Its file appears below when it finishes.</p>
+            </template>
+            <h3 class="slds-text-heading_small slds-m-bottom_x-small">Latest files</h3>
+            <template lwc:if={hasFiles}>
+                <ul class="slds-list_dotted">
+                    <template for:each={files} for:item="f">
+                        <li key={f.documentId}>
+                            <a href={f.url} target="_blank">{f.title}</a>
+                            <template lwc:if={f.description}>
+                                <div class="slds-text-body_small slds-text-color_weak">{f.description}</div>
+                            </template>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <template lwc:else>
+                <p class="slds-text-color_weak">No files yet.</p>
+            </template>
+        </template>
+        <div slot="footer">
+            <lightning-button label="Close" onclick={handleCancel}></lightning-button>
+            <lightning-button class="slds-m-left_x-small" variant="brand" label="Run report" onclick={handleRun}
+                disabled={runDisabled}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

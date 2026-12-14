@@ -322,7 +322,7 @@ public with sharing class ReRateLWCController {
             AND IsEnabled = true
             AND StartDateTime <= :checkDate
             AND (EndDateTime = null OR EndDateTime >= :checkDate)
-            ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+            ORDER BY Rank DESC NULLS LAST, StartDateTime DESC, VersionNumber DESC
             LIMIT 1
         ];
 
@@ -332,7 +332,7 @@ public with sharing class ReRateLWCController {
                 FROM CalculationMatrixVersion
                 WHERE (CalculationMatrix.UniqueName = 'Dealer_Code_Lookup' OR CalculationMatrix.Name = 'Dealer_Code_Lookup')
                 AND IsEnabled = true
-                ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+                ORDER BY Rank DESC NULLS LAST, StartDateTime DESC, VersionNumber DESC
                 LIMIT 1
             ];
         }
@@ -418,7 +418,7 @@ public with sharing class ReRateLWCController {
             FROM CalculationMatrixVersion
             WHERE (CalculationMatrix.Name IN :candidateNames OR CalculationMatrix.UniqueName IN :candidateNames)
             AND IsEnabled = true
-            ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+            ORDER BY Rank DESC NULLS LAST, StartDateTime DESC, VersionNumber DESC
         ];
 
         if (versions.isEmpty()) {
@@ -457,7 +457,7 @@ public with sharing class ReRateLWCController {
                 FROM CalculationMatrixVersion
                 WHERE (CalculationMatrix.UniqueName = 'Dealer_Code_Lookup' OR CalculationMatrix.Name = 'Dealer_Code_Lookup')
                 AND IsEnabled = true
-                ORDER BY Rank ASC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+                ORDER BY Rank DESC NULLS LAST, StartDateTime DESC, VersionNumber DESC
                 LIMIT 1
             ];
 

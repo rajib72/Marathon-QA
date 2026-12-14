@@ -55,6 +55,7 @@ global class ReRateUtility implements Callable {
         populateSurchargeSetDetails(input, outMap, options);
         populateAllocationCosts(input, outMap, options);
         calculateNewDealerCost(input, outMap, options);
+        populateDealerProgramId(input, outMap, options);
         
         System.debug('RETAIL CHECKBOX - OPTIONS MAP: ' + JSON.serialize(options));
         System.debug('RETAIL CHECKBOX - INPUT MAP: ' + JSON.serialize(input));
@@ -1146,5 +1147,226 @@ global class ReRateUtility implements Callable {
     
         outMap.put('Contract', contractMap);
     }
-    //--
+    //------------------------------------------------------------------------------
+
+        private static final Set<String> DEALER_PROGRAM_ID_KEYS = new Set<String>{
+        'dealerprogramid', 'dealerprogramidc', 'dealerprogram'
+    };
+
+    /**
+     * Resolves Contract:Dealer_Program_Id__c from Dealer_Code_Lookup when Coverage Level changes
+     * (or when blank), and preserves the existing Dealer_Program_Id__c otherwise.
+     */
+    public static void populateDealerProgramId(
+        Map<String, Object> input,
+        Map<String, Object> outMap,
+        Map<String, Object> options
+    ) {
+        try {
+            if (options == null || options.get('contract') == null) {
+                return;
+            }
+            Map<String, Object> contractMap = (Map<String, Object>) options.get('contract');
+
+            Id contractId = null;
+            if (input != null && input.get('contractId') != null && String.isNotBlank(String.valueOf(input.get('contractId')))) {
+                contractId = (Id) String.valueOf(input.get('contractId')).trim();
+            } else if (input != null && input.get('ContextId') != null && String.isNotBlank(String.valueOf(input.get('ContextId')))) {
+                contractId = (Id) String.valueOf(input.get('ContextId')).trim();
+            }
+            if (contractId == null) {
+                return;
+            }
+
+            List<InsurancePolicy> policies = [
+                SELECT Id, Coverage_Level__c, Dealer_Program_Id__c, Client__c, Product__c, Rate_Set__c
+                FROM InsurancePolicy
+                WHERE Id = :contractId
+                LIMIT 1
+            ];
+            if (policies.isEmpty()) {
+                return;
+            }
+            InsurancePolicy existingPolicy = policies[0];
+
+            Id newCoverageLevelId = null;
+            if (contractMap.get('Coverage_Level__Id') != null && String.isNotBlank(String.valueOf(contractMap.get('Coverage_Level__Id')))) {
+                newCoverageLevelId = (Id) String.valueOf(contractMap.get('Coverage_Level__Id')).trim();
+            }
+
+            String finalDealerProgramId = existingPolicy.Dealer_Program_Id__c != null
+                ? existingPolicy.Dealer_Program_Id__c.trim()
+                : '';
+
+            // Resolve new Dealer Program Id if Coverage Level changed OR if current value is blank
+            if (newCoverageLevelId != null && (newCoverageLevelId != existingPolicy.Coverage_Level__c || String.isBlank(finalDealerProgramId))) {
+                Id clientId = existingPolicy.Client__c;
+                if (clientId == null && contractMap.get('Client__c') != null && String.isNotBlank(String.valueOf(contractMap.get('Client__c')))) {
+                    clientId = (Id) String.valueOf(contractMap.get('Client__c')).trim();
+                }
+
+                String clientName = '';
+                if (clientId != null) {
+                    List<Account> accs = [SELECT Id, Name FROM Account WHERE Id = :clientId LIMIT 1];
+                    if (!accs.isEmpty() && String.isNotBlank(accs[0].Name)) {
+                        clientName = accs[0].Name;
+                    }
+                }
+
+                String coverageName = '';
+                List<Coverage_Level__c> covs = [SELECT Id, Name FROM Coverage_Level__c WHERE Id = :newCoverageLevelId LIMIT 1];
+                if (!covs.isEmpty() && String.isNotBlank(covs[0].Name)) {
+                    coverageName = covs[0].Name;
+                }
+
+                String productName = String.isNotBlank(existingPolicy.Product__c)
+                    ? existingPolicy.Product__c
+                    : (contractMap.get('Product__c') != null ? String.valueOf(contractMap.get('Product__c')) : '');
+
+                String rateSetName = String.isNotBlank(existingPolicy.Rate_Set__c)
+                    ? existingPolicy.Rate_Set__c
+                    : (options.get('Rate_Set') != null ? String.valueOf(options.get('Rate_Set')) : '');
+
+                Date effectiveSaleDate = parseSaleDate(options.get('Sale_Date'));
+                Datetime effectiveCheck = Datetime.newInstance(
+                    effectiveSaleDate.year(),
+                    effectiveSaleDate.month(),
+                    effectiveSaleDate.day()
+                );
+
+                String resolvedId = resolveDealerProgramIdFromMatrix(
+                    clientName,
+                    productName,
+                    coverageName,
+                    rateSetName,
+                    effectiveCheck
+                );
+                if (String.isNotBlank(resolvedId)) {
+                    finalDealerProgramId = resolvedId;
+                }
+            }
+
+            if (String.isNotBlank(finalDealerProgramId)) {
+                contractMap.put('Dealer_Program_Id__c', finalDealerProgramId);
+            }
+            outMap.put('Contract', contractMap);
+        } catch (Exception e) {
+            QDX_LOG.error('Error in populateDealerProgramId: ' + e.getMessage() + ' Line: ' + e.getLineNumber());
+        } finally {
+            QDX_Log.publish();
+        }
+    }
+
+    private static String resolveDealerProgramIdFromMatrix(
+        String clientName,
+        String productName,
+        String coverageName,
+        String rateSetName,
+        Datetime effectiveCheck
+    ) {
+        if (String.isBlank(clientName) || String.isBlank(productName) || String.isBlank(coverageName)) {
+            return '';
+        }
+
+        Datetime checkDate = effectiveCheck != null ? effectiveCheck : Datetime.now();
+
+        List<CalculationMatrixVersion> dealerVersions = [
+            SELECT Id
+            FROM CalculationMatrixVersion
+            WHERE (CalculationMatrix.UniqueName = 'Dealer_Code_Lookup' OR CalculationMatrix.Name = 'Dealer_Code_Lookup')
+            AND IsEnabled = true
+            AND StartDateTime <= :checkDate
+            AND (EndDateTime = null OR EndDateTime >= :checkDate)
+            ORDER BY Rank DESC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+            LIMIT 1
+        ];
+
+        if (dealerVersions.isEmpty()) {
+            dealerVersions = [
+                SELECT Id
+                FROM CalculationMatrixVersion
+                WHERE (CalculationMatrix.UniqueName = 'Dealer_Code_Lookup' OR CalculationMatrix.Name = 'Dealer_Code_Lookup')
+                AND IsEnabled = true
+                ORDER BY Rank DESC NULLS LAST, StartDateTime DESC, VersionNumber DESC
+                LIMIT 1
+            ];
+        }
+
+        if (dealerVersions.isEmpty()) {
+            return '';
+        }
+
+        String targetClient = decodeMatrixEntities(clientName).trim().toLowerCase();
+        String targetProduct = decodeMatrixEntities(productName).trim().toLowerCase();
+        String targetCoverage = decodeMatrixEntities(coverageName).trim().toLowerCase();
+        String targetRateSet = String.isNotBlank(rateSetName) ? decodeMatrixEntities(rateSetName).trim().toLowerCase() : '';
+
+        String fallbackMatchId = '';
+
+        for (CalculationMatrixRow row : [
+            SELECT Id, InputData, OutputData
+            FROM CalculationMatrixRow
+            WHERE CalculationMatrixVersionId = :dealerVersions[0].Id
+        ]) {
+            if (String.isBlank(row.OutputData)) continue;
+
+            Map<String, Object> outMapData = (Map<String, Object>) JSON.deserializeUntyped(row.OutputData);
+            String rowClient = outMapData.get('Client') != null ? decodeMatrixEntities(String.valueOf(outMapData.get('Client'))).trim().toLowerCase() : '';
+            String rowProduct = outMapData.get('Product') != null ? decodeMatrixEntities(String.valueOf(outMapData.get('Product'))).trim().toLowerCase() : '';
+            String rowCov = outMapData.get('CoverageLevel') != null ? decodeMatrixEntities(String.valueOf(outMapData.get('CoverageLevel'))).trim().toLowerCase() : '';
+
+            if (rowClient == targetClient && rowProduct == targetProduct && rowCov == targetCoverage) {
+                String foundId = '';
+                if (String.isNotBlank(row.InputData)) {
+                    Map<String, Object> inMapData = (Map<String, Object>) JSON.deserializeUntyped(row.InputData);
+                    foundId = extractNormalizedMatrixValue(inMapData, DEALER_PROGRAM_ID_KEYS);
+                }
+                if (String.isBlank(foundId)) {
+                    foundId = extractNormalizedMatrixValue(outMapData, DEALER_PROGRAM_ID_KEYS);
+                }
+
+                if (String.isNotBlank(foundId)) {
+                    String rowRateSet = outMapData.get('RateSet') != null ? decodeMatrixEntities(String.valueOf(outMapData.get('RateSet'))).trim().toLowerCase() : '';
+                    // Prefer an exact RateSet match if multiple rows share Client + Product + CoverageLevel
+                    if (String.isNotBlank(targetRateSet) && rowRateSet == targetRateSet) {
+                        return foundId;
+                    }
+                    if (String.isBlank(fallbackMatchId)) {
+                        fallbackMatchId = foundId;
+                    }
+                }
+            }
+        }
+
+        return fallbackMatchId;
+    }
+
+    private static String extractNormalizedMatrixValue(Map<String, Object> dataMap, Set<String> targetKeys) {
+        if (dataMap == null) return '';
+        for (String key : dataMap.keySet()) {
+            if (key == null) continue;
+            String normalized = key.replaceAll('[^a-zA-Z0-9]', '').toLowerCase();
+            if (targetKeys.contains(normalized) && dataMap.get(key) != null) {
+                String val = decodeMatrixEntities(String.valueOf(dataMap.get(key))).trim();
+                if (val.endsWith('.00')) {
+                    val = val.substring(0, val.length() - 3);
+                } else if (val.endsWith('.0')) {
+                    val = val.substring(0, val.length() - 2);
+                }
+                if (String.isNotBlank(val) && !val.equalsIgnoreCase('null')) {
+                    return val;
+                }
+            }
+        }
+        return '';
+    }
+
+    private static String decodeMatrixEntities(String inputStr) {
+        if (String.isBlank(inputStr)) return '';
+        return inputStr
+            .replace('&amp;', '&')
+            .replace('&#39;', '\'')
+            .replace('&quot;', '"');
+    }
+
 }

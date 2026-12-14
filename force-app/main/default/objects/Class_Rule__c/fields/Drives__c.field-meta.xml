@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Drives__c</fullName>
+    <description>Criterion: Drivetrain codes (VIN_Detail__c.DRV_TYP_CD__c). Values separated by semicolons; matching ignores case. (blank) matches an empty VIN Detail value. Empty criterion = any value.</description>
+    <inlineHelpText>Drivetrain codes (VIN_Detail__c.DRV_TYP_CD__c). Separate values with semicolons.</inlineHelpText>
+    <label>Drives</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

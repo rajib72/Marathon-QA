@@ -22,7 +22,7 @@ private class ProgramSetupExpressionSetsStepTest {
 
     private static ProgramSetupStep.Result runAll(Id setupId) {
         ProgramSetupStep.Context c = new ProgramSetupStep.Context();
-        c.setup = [SELECT Id, Name, Contract_Type__c, Source_Product__c, Product__c, Rate_Set__c, Option_Set__c,
+        c.setup = [SELECT Id, Name, Setup_Type__c, Contract_Type__c, Source_Product__c, Product__c, Rate_Set__c, Option_Set__c,
                           Surcharge_Set__c, Effective_Date__c FROM Program_Setup__c WHERE Id = :setupId WITH SYSTEM_MODE];
         c.coverages = ProgramSetupRunner.coverages(setupId);
         c.phase = 0;
@@ -98,6 +98,19 @@ private class ProgramSetupExpressionSetsStepTest {
         ProgramSetupStep.Result r = runAll(ps.Id);
         Assert.areEqual(ProgramSetupStep.DONE, r.status, r.message);
         Assert.isTrue(r.message.startsWith('Already routed'), r.message);
+    }
+
+    @isTest
+    static void partialChangeSkipsKindsWithoutAMatrix() {
+        Program_Setup__c ps = setup('Prog B', 'Prog_B_Elite_Plus', null);
+        ps.Setup_Type__c = 'Partial';
+        Database.update(ps, AccessLevel.SYSTEM_MODE);
+        ProgramSetupExpressionSetService.testRouting = new Map<String, Map<String, String>>{
+            'Rate_Sets' => new Map<String, String>{ 'Prog B|Elite Plus' => 'Prog_B_Elite_Plus' }
+        };
+        ProgramSetupStep.Result r = runAll(ps.Id);
+        Assert.areEqual(ProgramSetupStep.DONE, r.status, r.message);
+        Assert.isFalse(r.message.contains('Option'), r.message);
     }
 
     @isTest

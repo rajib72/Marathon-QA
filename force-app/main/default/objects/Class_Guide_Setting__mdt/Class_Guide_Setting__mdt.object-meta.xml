@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>MIB-150. Switches for the rule-driven class guide engine.</description>
+    <label>Class Guide Setting</label>
+    <pluralLabel>Class Guide Settings</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>
