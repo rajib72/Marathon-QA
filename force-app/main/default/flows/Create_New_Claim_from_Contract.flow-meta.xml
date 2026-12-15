@@ -4,7 +4,7 @@
         <name>Claim_Creation_Failed</name>
         <label>Claim Creation Failed</label>
         <locationX>754</locationX>
-        <locationY>2114</locationY>
+        <locationY>2606</locationY>
         <actionName>QDX_Log</actionName>
         <actionType>apex</actionType>
         <flowTransactionModel>Automatic</flowTransactionModel>
@@ -39,7 +39,7 @@
         <name>Navigate_to_record</name>
         <label>Navigate to record</label>
         <locationX>314</locationX>
-        <locationY>2114</locationY>
+        <locationY>2606</locationY>
         <actionName>c:navigateToRecord</actionName>
         <actionType>component</actionType>
         <flowTransactionModel>CurrentTransaction</flowTransactionModel>
@@ -59,7 +59,7 @@
         <name>Assign_Claim_Count</name>
         <label>Assign Claim Count</label>
         <locationX>314</locationX>
-        <locationY>758</locationY>
+        <locationY>1250</locationY>
         <assignmentItems>
             <assignToReference>totalClaimCount</assignToReference>
             <operator>AssignCount</operator>
@@ -75,7 +75,7 @@
         <name>Claim_Number_Assignment</name>
         <label>Claim Number Assignment</label>
         <locationX>314</locationX>
-        <locationY>1898</locationY>
+        <locationY>2390</locationY>
         <assignmentItems>
             <assignToReference>Get_Claim_Record.Name</assignToReference>
             <operator>Assign</operator>
@@ -91,7 +91,7 @@
         <name>ClaimRecordType_assignment_to_Regular</name>
         <label>ClaimRecordType assignment to Regular</label>
         <locationX>446</locationX>
-        <locationY>1382</locationY>
+        <locationY>1874</locationY>
         <assignmentItems>
             <assignToReference>ClaimRecordType</assignToReference>
             <operator>Assign</operator>
@@ -107,7 +107,7 @@
         <name>ClaimRecordType_assignment_to_Roadside</name>
         <label>ClaimRecordType assignment to Roadside</label>
         <locationX>182</locationX>
-        <locationY>1382</locationY>
+        <locationY>1874</locationY>
         <assignmentItems>
             <assignToReference>ClaimRecordType</assignToReference>
             <operator>Assign</operator>
@@ -119,11 +119,25 @@
             <targetReference>Get_Claim_RecordType</targetReference>
         </connector>
     </assignments>
+    <constants>
+        <name>Adjuster_CSR</name>
+        <dataType>String</dataType>
+        <value>
+            <stringValue>Adjuster_CSR</stringValue>
+        </value>
+    </constants>
+    <constants>
+        <name>Manager_and_Above_Roles</name>
+        <dataType>String</dataType>
+        <value>
+            <stringValue>Manager_and_Above_Roles</stringValue>
+        </value>
+    </constants>
     <decisions>
         <name>Check_Funding_Status</name>
         <label>Check Funding Status</label>
         <locationX>314</locationX>
-        <locationY>242</locationY>
+        <locationY>734</locationY>
         <defaultConnector>
             <targetReference>Get_Coverage_Level</targetReference>
         </defaultConnector>
@@ -177,7 +191,7 @@
         <name>Claim_Limit_Exceed</name>
         <label>Claim Limit Exceed?</label>
         <locationX>314</locationX>
-        <locationY>866</locationY>
+        <locationY>1358</locationY>
         <defaultConnector>
             <targetReference>Create_New_Claim</targetReference>
         </defaultConnector>
@@ -213,10 +227,81 @@
         </rules>
     </decisions>
     <decisions>
+        <name>Contract_Status</name>
+        <label>Contract Status</label>
+        <locationX>314</locationX>
+        <locationY>242</locationY>
+        <defaultConnector>
+            <targetReference>Check_Funding_Status</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>Default Outcome</defaultConnectorLabel>
+        <rules>
+            <name>Status_Check</name>
+            <conditionLogic>or</conditionLogic>
+            <conditions>
+                <leftValueReference>Get_Contract.Status</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>In Waiting</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>Get_Contract.Status</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Cancelled</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>Get_Contract.Status</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Expired</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>For_Management_level_users</targetReference>
+            </connector>
+            <label>Status Check</label>
+        </rules>
+    </decisions>
+    <decisions>
+        <name>For_Management_level_users</name>
+        <label>For Management level users</label>
+        <locationX>182</locationX>
+        <locationY>350</locationY>
+        <defaultConnector>
+            <targetReference>Management_Level_User</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>Default Outcome</defaultConnectorLabel>
+        <rules>
+            <name>Management_User</name>
+            <conditionLogic>or</conditionLogic>
+            <conditions>
+                <leftValueReference>$UserRole.Name</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Manager</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$UserRole.Name</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Executive</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Management_Level_User</targetReference>
+            </connector>
+            <label>Management User</label>
+        </rules>
+    </decisions>
+    <decisions>
         <name>is_Roadside_User</name>
         <label>is Roadside User?</label>
         <locationX>314</locationX>
-        <locationY>1274</locationY>
+        <locationY>1766</locationY>
         <defaultConnector>
             <targetReference>ClaimRecordType_assignment_to_Regular</targetReference>
         </defaultConnector>
@@ -269,7 +354,7 @@
         <name>Create_Claim</name>
         <label>Create Claim</label>
         <locationX>314</locationX>
-        <locationY>1682</locationY>
+        <locationY>2174</locationY>
         <connector>
             <targetReference>Get_Claim_Record</targetReference>
         </connector>
@@ -302,7 +387,7 @@
         <name>Get_Claim_Record</name>
         <label>Get Claim Record</label>
         <locationX>314</locationX>
-        <locationY>1790</locationY>
+        <locationY>2282</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
             <targetReference>Claim_Number_Assignment</targetReference>
@@ -323,7 +408,7 @@
         <name>Get_Claim_RecordType</name>
         <label>Get Claim RecordType</label>
         <locationX>314</locationX>
-        <locationY>1574</locationY>
+        <locationY>2066</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
             <targetReference>Create_Claim</targetReference>
@@ -354,7 +439,7 @@
         <locationY>134</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
-            <targetReference>Check_Funding_Status</targetReference>
+            <targetReference>Contract_Status</targetReference>
         </connector>
         <filterLogic>and</filterLogic>
         <filters>
@@ -372,7 +457,7 @@
         <name>Get_Coverage_Level</name>
         <label>Get Coverage Level</label>
         <locationX>314</locationX>
-        <locationY>542</locationY>
+        <locationY>1034</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
             <targetReference>Get_Sister_Claims</targetReference>
@@ -393,7 +478,7 @@
         <name>Get_Sister_Claims</name>
         <label>Get Sister Claims</label>
         <locationX>314</locationX>
-        <locationY>650</locationY>
+        <locationY>1142</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector>
             <targetReference>Assign_Claim_Count</targetReference>
@@ -414,7 +499,7 @@
         <name>Claim_Number_Update</name>
         <label>Claim Number Update</label>
         <locationX>314</locationX>
-        <locationY>2006</locationY>
+        <locationY>2498</locationY>
         <connector>
             <targetReference>Navigate_to_record</targetReference>
         </connector>
@@ -427,7 +512,7 @@
         <name>Copy_1_of_Funding_Alert</name>
         <label>Copy 1 of Funding Alert</label>
         <locationX>314</locationX>
-        <locationY>350</locationY>
+        <locationY>842</locationY>
         <allowBack>true</allowBack>
         <allowFinish>true</allowFinish>
         <allowPause>true</allowPause>
@@ -454,7 +539,7 @@
         <name>Create_New_Claim</name>
         <label>Create New Claim</label>
         <locationX>314</locationX>
-        <locationY>1166</locationY>
+        <locationY>1658</locationY>
         <allowBack>true</allowBack>
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
@@ -527,7 +612,7 @@
         <name>Funding_Alert</name>
         <label>Funding Alert</label>
         <locationX>50</locationX>
-        <locationY>350</locationY>
+        <locationY>842</locationY>
         <allowBack>true</allowBack>
         <allowFinish>true</allowFinish>
         <allowPause>true</allowPause>
@@ -554,7 +639,7 @@
         <name>Limit_Exceed</name>
         <label>Limit Exceed</label>
         <locationX>182</locationX>
-        <locationY>974</locationY>
+        <locationY>1466</locationY>
         <allowBack>false</allowBack>
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
@@ -564,6 +649,34 @@
         <fields>
             <name>LimitExceedText1</name>
             <fieldText>&lt;p&gt;&lt;span style=&quot;background-color: rgb(255, 255, 255); color: rgb(68, 68, 68);&quot;&gt;This claim exceeds the claim limits for this contract, claim, or loss component. Confirm with your manager before completing.&lt;/span&gt;&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>
+        </fields>
+        <nextOrFinishButtonLabel>Continue</nextOrFinishButtonLabel>
+        <showFooter>true</showFooter>
+        <showHeader>true</showHeader>
+    </screens>
+    <screens>
+        <name>Management_Level_User</name>
+        <label>Management Level User</label>
+        <locationX>182</locationX>
+        <locationY>542</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>true</allowPause>
+        <connector>
+            <targetReference>Check_Funding_Status</targetReference>
+        </connector>
+        <fields>
+            <name>Warning_Text</name>
+            <fieldText>&lt;p&gt;&lt;strong style=&quot;font-size: 18px; color: rgb(255, 0, 0);&quot;&gt;Warning: {!Get_Contract.Status} Contract&lt;/strong&gt;&lt;span style=&quot;font-size: 18px; color: rgb(255, 0, 0);&quot;&gt; &lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot;font-size: 18px; color: rgb(255, 0, 0);&quot;&gt;Click Continue to authorize the override and proceed with creating a claim.&lt;/span&gt;&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
             <styleProperties>
                 <verticalAlignment>
@@ -591,6 +704,29 @@
         <dataType>String</dataType>
         <isCollection>false</isCollection>
         <isInput>false</isInput>
+        <isOutput>false</isOutput>
+    </variables>
+    <variables>
+        <name>currentItem_Filter_Adjuster_CSR_Group</name>
+        <dataType>SObject</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>false</isOutput>
+        <objectType>Group</objectType>
+    </variables>
+    <variables>
+        <name>currentItem_Filter_Management_Group</name>
+        <dataType>SObject</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>false</isOutput>
+        <objectType>Group</objectType>
+    </variables>
+    <variables>
+        <name>GetUserGroupName</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
         <isOutput>false</isOutput>
     </variables>
     <variables>
