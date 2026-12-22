@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Limit_of_Liability__c</fullName>
+    <description>The contract&apos;s limit of liability for this loss component under this coverage level, as written in the contract (for example, $1,000 per covered item). Text only; Max Coverage Amount still holds numeric limits. Added by MIB-175.</description>
+    <inlineHelpText>The contract&apos;s limit for this component, as written in the contract (for example, $1,000 per covered item).</inlineHelpText>
+    <label>Limit of Liability</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>TextArea</type>
+</CustomField>

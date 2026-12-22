@@ -68,7 +68,11 @@
     disabled={isBulkUpdateDisabled}>
 </lightning-button>
 
-<template lwc:if={enablePricingDemo}>
+<template lwc:if={enableVendorPricing}>
+    <lightning-button label={bulkPricingLabel} icon-name="utility:search" variant="neutral"
+        onclick={handleGetQuotes} disabled={quoteRequestDisabled}></lightning-button>
+</template>
+<template lwc:if={showPricingDemo}>
 <!-- Vendor Pricing preview: client demonstration only, no quote callouts or save writes. -->
 <lightning-button
     label="Find Parts Pricing"
@@ -540,8 +544,27 @@
                                 </div>
                             </div>
 
-                            <!-- Row-level action: does not require selecting the checkbox. -->
-                            <template lwc:if={enablePricingDemo}>
+                            <template lwc:if={row.Vendor_Quote_Number__c}>
+                                <p class="slds-text-body_small slds-m-top_x-small">
+                                    Vendor quote {row.Vendor_Quote_Number__c}
+                                </p>
+                            </template>
+                            <template lwc:if={enableVendorPricing}>
+                                <template lwc:if={row.livePricingLabel}>
+                                    <div class="vendor-pricing-row-action">
+                                        <lightning-button
+                                            label={row.livePricingLabel}
+                                            icon-name="utility:search"
+                                            variant="base"
+                                            data-id={row.uniqueKey}
+                                            onclick={handleLivePricingForRow}
+                                            disabled={rowPricingDisabled}>
+                                        </lightning-button>
+                                    </div>
+                                </template>
+                            </template>
+                            <!-- Demo controls are available on pages configured for the sample preview. -->
+                            <template lwc:if={showPricingDemo}>
                             <template lwc:if={row.isPricingPartRow}>
                                 <div class="vendor-pricing-row-action">
                                     <lightning-button

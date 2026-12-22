@@ -15,6 +15,7 @@ public class QuoteServiceTest {
     private static final String STATE_MATRIX = 'QS_Test_State_Set';
     private static final String RATE_MATRIX = 'QS_Test_Rate_Set';
     private static final String SURCHARGE_MATRIX = 'QS_Test_Surcharge_Set';
+    private static final String OPTION_MATRIX = 'QS_Test_Option_Set';
 
     private static final String CMV_PREFIX = CalculationMatrixVersion.SObjectType.getDescribe().getKeyPrefix();
     private static final Id V_DEALER = Id.valueOf(CMV_PREFIX + '000000000001');
@@ -23,6 +24,7 @@ public class QuoteServiceTest {
     private static final Id V_STATE = Id.valueOf(CMV_PREFIX + '000000000004');
     private static final Id V_RATE = Id.valueOf(CMV_PREFIX + '000000000005');
     private static final Id V_SURCHARGE = Id.valueOf(CMV_PREFIX + '000000000006');
+    private static final Id V_OPTION = Id.valueOf(CMV_PREFIX + '000000000007');
 
     private static void resetOverrides() {
         QuoteService.testVersionIdByMatrixName = null;
@@ -76,6 +78,11 @@ public class QuoteServiceTest {
                 Table_Name__c = 'Test Surcharge Set',
                 Coverage_Level__c = 'Standard Used',
                 Decision_Matrix_Name__c = SURCHARGE_MATRIX
+            ),
+            new DecisionMatrixMapping__mdt(
+                Table_Name__c = 'Test Option Set',
+                Coverage_Level__c = 'Standard Used',
+                Decision_Matrix_Name__c = OPTION_MATRIX
             )
         };
 
@@ -85,7 +92,8 @@ public class QuoteServiceTest {
             COVERAGE_MATRIX => V_COVERAGE,
             STATE_MATRIX => V_STATE,
             RATE_MATRIX => V_RATE,
-            SURCHARGE_MATRIX => V_SURCHARGE
+            SURCHARGE_MATRIX => V_SURCHARGE,
+            OPTION_MATRIX => V_OPTION
         };
 
         QuoteService.testRowsByVersionId = new Map<Id, List<CalculationMatrixRow>>{
@@ -403,6 +411,133 @@ public class QuoteServiceTest {
         } catch (QuoteService.QuoteConfigurationException ex) {
             System.assert(ex.getMessage().contains('Auto Dealer Lookup Matrix'));
         }
+        Test.stopTest();
+    }
+
+    @isTest
+    static void testSurchargeRateClassFiltering_AndOptionsAndExtendedEligibility() {
+        resetOverrides();
+        setupIsolatedContext(true);
+
+        // Replace surcharge rows with RateClassList-partitioned Turbo rows, Extended Eligibility, and 1 Ton
+        QuoteService.testRowsByVersionId.put(
+            V_SURCHARGE,
+            new List<CalculationMatrixRow>{
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_SURCHARGE,
+                    InputData = '{"CoverageName":"Standard Used","SurchargeName":"Turbo","MinVehicleMiles":0,"MinVehicleAge":0,"RateClassList":"1"}',
+                    OutputData = '{"MaxVehicleMiles":200000,"MaxVehicleAge":20,"SurchargeCost":150}'
+                ),
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_SURCHARGE,
+                    InputData = '{"CoverageName":"Standard Used","SurchargeName":"Turbo","MinVehicleMiles":0,"MinVehicleAge":0,"RateClassList":"2"}',
+                    OutputData = '{"MaxVehicleMiles":200000,"MaxVehicleAge":20,"SurchargeCost":150}'
+                ),
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_SURCHARGE,
+                    InputData = '{"CoverageName":"Standard Used","SurchargeName":"Turbo","MinVehicleMiles":0,"MinVehicleAge":0,"RateClassList":"C1"}',
+                    OutputData = '{"MaxVehicleMiles":200000,"MaxVehicleAge":20,"SurchargeCost":150}'
+                ),
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_SURCHARGE,
+                    InputData = '{"CoverageName":"Standard Used","SurchargeName":"Extended Eligibility 12-24k","MinVehicleMiles":0,"MinVehicleAge":0,"RateClassList":"C1"}',
+                    OutputData = '{"MaxVehicleMiles":24000,"MaxVehicleAge":20,"SurchargeCost":125}'
+                ),
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_SURCHARGE,
+                    InputData = '{"CoverageName":"Standard Used","SurchargeName":"1 Ton","MinVehicleMiles":0,"MinVehicleAge":0}',
+                    OutputData = '{"MaxVehicleMiles":200000,"MaxVehicleAge":20,"SurchargeCost":50}'
+                )
+            }
+        );
+
+        QuoteService.testRowsByVersionId.put(
+            V_OPTION,
+            new List<CalculationMatrixRow>{
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_OPTION,
+                    InputData = '{"CoverageName":"Standard Used","OptionName":"Commercial Use","MinVehicleMiles":0,"MinVehicleAge":0,"MinTermMonths":0,"MinTermMiles":0}',
+                    OutputData = '{"MaxVehicleMiles":200000,"MaxVehicleAge":20,"MaxTermMonths":999,"MaxTermMiles":999999,"OptionCost":250}'
+                ),
+                new CalculationMatrixRow(
+                    CalculationMatrixVersionId = V_OPTION,
+                    InputData = '{"CoverageName":"Standard Used","OptionName":"Maintenance","MinVehicleMiles":0,"MinVehicleAge":0,"MinTermMonths":0,"MinTermMiles":0}',
+                    OutputData = '{"MaxVehicleMiles":200000,"MaxVehicleAge":20,"MaxTermMonths":999,"MaxTermMiles":999999,"OptionCost":90}'
+                )
+            }
+        );
+
+        VIN_Detail__c detail = [SELECT Id, TRK_TNG_RAT_CD__c FROM VIN_Detail__c WHERE VIN_SIGNI_PATTRN_MASK__c = :TEST_SQUISH LIMIT 1];
+        detail.TRK_TNG_RAT_CD__c = 'D';
+        update detail;
+
+        Account clientAcc = [SELECT Id FROM Account WHERE Name = 'Endurance' LIMIT 1];
+        insert new Allocation_Code__c(
+            Name = '8004',
+            Client__c = clientAcc.Id,
+            Product__c = 'Marathon MBI',
+            Coverage_Level__c = 'Standard Used',
+            Insurance_Carrier__c = 'Include All',
+            States__c = 'Include All',
+            Term_Months__c = 'Include All',
+            Allocation_Amount__c = '10',
+            Option__c = 'Maintenance',
+            Descriptor__c = 'Maintenance Admin Fee',
+            Start_Date__c = Date.today().addDays(-1)
+        );
+
+        Test.startTest();
+        // Without Option_1: Maintenance allocation ($10) must NOT apply; Turbo applies once (not 3x); Extended Eligibility 12-24k and 1 Ton apply
+        QuoteService.EnduranceRequest reqNoOpt = createReq('Endurance', 'CA', 'AddOn');
+        reqNoOpt.Vehicle_Mileage_at_Contract_Inception = 12561;
+        reqNoOpt.Option_1 = '';
+        QuoteService.ResponseGenerator resNoOpt = QuoteService.calculateQuotes(reqNoOpt);
+        System.assertEquals(1, resNoOpt.quotes.size());
+        System.assertEquals('Turbo;Extended Eligibility 12-24k;1 Ton', resNoOpt.quotes[0].Surcharges);
+        // 500 base + (150 Turbo + 125 ExtElig + 50 1Ton) + 100 admin + 25 comm + 10 tax = 960
+        System.assertEquals(960.00, resNoOpt.quotes[0].Net_Dealer_Cost);
+
+        // With Option_1 = 'Commercial Use;Maintenance': +250 +90 option costs and +10 Maintenance Admin Fee allocation
+        QuoteService.EnduranceRequest reqWithOpt = createReq('Endurance', 'CA', 'AddOn');
+        reqWithOpt.Vehicle_Mileage_at_Contract_Inception = 12561;
+        reqWithOpt.Option_1 = 'Commercial Use;Maintenance';
+        QuoteService.ResponseGenerator resWithOpt = QuoteService.calculateQuotes(reqWithOpt);
+        System.assertEquals(1, resWithOpt.quotes.size());
+        System.assertEquals(1310.00, resWithOpt.quotes[0].Net_Dealer_Cost);
+        Test.stopTest();
+    }
+
+    @isTest
+    static void testMultiValueTermAllocation_AndFutureModelYearClampedToZero() {
+        resetOverrides();
+        setupIsolatedContext(true);
+
+        VIN_Detail__c detail = [SELECT Id, MDL_YR__c FROM VIN_Detail__c WHERE VIN_SIGNI_PATTRN_MASK__c = :TEST_SQUISH LIMIT 1];
+        detail.MDL_YR__c = String.valueOf(System.today().year() + 1);
+        update detail;
+
+        Account clientAcc = [SELECT Id FROM Account WHERE Name = 'Endurance' LIMIT 1];
+        insert new Allocation_Code__c(
+            Name = '8005',
+            Client__c = clientAcc.Id,
+            Product__c = 'Marathon MBI',
+            Coverage_Level__c = 'Standard Used',
+            Insurance_Carrier__c = 'Include All',
+            States__c = 'Include All',
+            Term_Months__c = '36;48',
+            Allocation_Amount__c = '15',
+            Option__c = 'Include All',
+            Descriptor__c = 'Multi-Term Fee',
+            Start_Date__c = Date.today().addDays(-1)
+        );
+
+        Test.startTest();
+        QuoteService.ResponseGenerator res = QuoteService.calculateQuotes(createReq('Endurance', 'CA', null));
+        System.assertEquals(2, res.quotes.size(), 'Future model year should clamp age to 0 and return both UpTo and AddOn quotes.');
+        // UpTo (48 mo): 700 base + 225 surcharge (150 Turbo + 75 AWD) + 100 admin + 15 multi-term + 30 comm + 15 tax = 1085
+        System.assertEquals(1085.00, res.quotes[0].Net_Dealer_Cost);
+        // AddOn (36 mo): 500 base + 225 surcharge + 100 admin + 15 multi-term + 25 comm + 10 tax = 875
+        System.assertEquals(875.00, res.quotes[1].Net_Dealer_Cost);
         Test.stopTest();
     }
 

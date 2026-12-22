@@ -22,6 +22,13 @@
                                     </template>
                                     {ex.summary}
                                 </p>
+                                <template lwc:if={ex.hasAddressAlert}>
+                                    <p class="slds-text-body_small slds-text-color_error">
+                                        <lightning-icon icon-name="utility:warning" size="xx-small" variant="error"
+                                                        class="slds-m-right_xx-small"></lightning-icon>
+                                        Address mismatch: open Review for details
+                                    </p>
+                                </template>
                                 <template lwc:if={ex.isFailed}>
                                     <p class="slds-text-body_small slds-text-color_error">{ex.errorMessage}</p>
                                 </template>
@@ -67,6 +74,15 @@
                         <lightning-spinner alternative-text="Creating Claim Items" size="small"></lightning-spinner>
                     </template>
 
+                    <template lwc:if={hasAddressAlerts}>
+                        <div class="slds-notify slds-notify_alert slds-theme_error slds-m-bottom_small" role="alert">
+                            <ul class="slds-list_dotted slds-text-align_left">
+                                <template for:each={result.addressAlerts} for:item="a">
+                                    <li key={a}>{a}</li>
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
                     <template lwc:if={hasWarnings}>
                         <div class="slds-notify slds-notify_alert slds-theme_warning slds-m-bottom_small" role="alert">
                             <ul class="slds-list_dotted slds-text-align_left">

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Current_Mileage_Less_Than_Sale_Mileage__c</fullName>
+    <formula>AND(
+    Mileage__c &lt; PolicyNumber.Vehicle_Mileage_at_Contract_Inception__c,
+    PolicyNumber.RecordType.Name = &quot;Auto Warranty&quot;
+)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Current Mileage Less Than Sale Mileage</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

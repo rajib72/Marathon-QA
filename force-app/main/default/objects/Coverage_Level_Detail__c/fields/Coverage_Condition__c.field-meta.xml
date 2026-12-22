@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coverage_Condition__c</fullName>
+    <description>The condition the loss component must meet to be covered under this coverage level. Required when Coverage Status is Conditionally Covered. Added by MIB-175.</description>
+    <inlineHelpText>When this component is covered only in some cases, describe the condition (for example, covered only if the option was bought at time of sale).</inlineHelpText>
+    <label>Coverage Condition</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>TextArea</type>
+</CustomField>

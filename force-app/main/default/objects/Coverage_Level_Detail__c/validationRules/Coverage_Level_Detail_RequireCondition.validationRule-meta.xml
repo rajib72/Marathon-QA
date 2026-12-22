@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coverage_Level_Detail_RequireCondition</fullName>
+    <active>true</active>
+    <description>Coverage Condition is required when Coverage Status is Conditionally Covered (MIB-175).</description>
+    <errorConditionFormula>AND(
+  ISPICKVAL(Coverage_Status__c, &quot;Conditionally Covered&quot;),
+  ISBLANK(Coverage_Condition__c)
+)</errorConditionFormula>
+    <errorDisplayField>Coverage_Condition__c</errorDisplayField>
+    <errorMessage>Enter the Coverage Condition: it is required when Coverage Status is Conditionally Covered.</errorMessage>
+</ValidationRule>

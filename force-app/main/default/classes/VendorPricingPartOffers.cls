@@ -3,6 +3,17 @@ public with sharing class VendorPricingPartOffers {
     public class Result {
         public List<VendorPricingOffer> offers = new List<VendorPricingOffer>();
         public List<String> issues = new List<String>();
+        public Map<String, List<PreferenceChoice>> tealPreferences;
+    }
+
+    public class PreferenceChoice {
+        public String value;
+        public String label;
+
+        public PreferenceChoice(String value, String label) {
+            this.value = value;
+            this.label = label;
+        }
     }
 
     public static Result quote(
@@ -49,6 +60,9 @@ public with sharing class VendorPricingPartOffers {
     ) {
         Result result = new Result();
         VendorPricingLineContext line = context.lines[0];
+        if (route.vendorDeveloperName == 'TEAL') {
+            result.tealPreferences = prepareTealPreferences(line, route, options);
+        }
         VendorPricingCalloutService.Result callout = VendorPricingCalloutService.execute(
             context, route, new Set<String>{line.rowKey}, options
         );
@@ -56,18 +70,125 @@ public with sharing class VendorPricingPartOffers {
         for (VendorPricingCalloutService.BatchResult batch : callout.batches) {
             VendorPricingHttpTransport.Response response = batch.response;
             VendorPricingRuntime.log(route.vendorDeveloperName, 'QUOTE', response.code, response.statusCode);
-            try {
-                Map<String, Object> body = VendorPricingRuntime.requireJson(response, label(route.vendorDeveloperName));
-                Object found = body.get('partsFound');
-                if (!(found instanceof List<Object>)) {
-                    throw new VendorPricingRuntime.PricingException('The vendor returned an unexpected quote response.');
-                }
-                result.offers.addAll(parseOffers(route.vendorDeveloperName, (List<Object>) found, line.adjustedQuantity));
-            } catch (VendorPricingRuntime.PricingException error) {
-                result.issues.add(error.getMessage());
-            }
+            appendQuoteResponse(result, route.vendorDeveloperName, response, line.adjustedQuantity);
         }
         return result;
+    }
+
+    @TestVisible
+    private static void appendQuoteResponse(
+        Result result, String vendor, VendorPricingHttpTransport.Response response, Decimal quantity
+    ) {
+        try {
+            Map<String, Object> body = vendor == 'TEAL'
+                ? VendorPricingRuntime.requireTealQuoteJson(response)
+                : VendorPricingRuntime.requireJson(response, label(vendor));
+            Object found = body.get('partsFound');
+            if (!(found instanceof List<Object>)) {
+                throw new VendorPricingRuntime.PricingException('The vendor returned an unexpected quote response.');
+            }
+            List<Object> rows = (List<Object>) found;
+            if (vendor == 'TEAL') {
+                String notice = rows.isEmpty()
+                    ? VendorPricingRuntime.tealNoQuoteMessage(body)
+                    : VendorPricingRuntime.tealPartialQuoteWarning(body);
+                if (notice != null) result.issues.add(notice);
+                if (rows.isEmpty()) return;
+            }
+            result.offers.addAll(parseOffers(vendor, rows, quantity));
+        } catch (VendorPricingRuntime.PricingException error) {
+            result.issues.add(error.getMessage());
+        }
+    }
+
+    private static Map<String, List<PreferenceChoice>> prepareTealPreferences(
+        VendorPricingLineContext line, VendorEndpointResolver.Route route,
+        VendorPricingRequestBuilder.Options options
+    ) {
+        Map<String, List<PreferenceChoice>> choices = new Map<String, List<PreferenceChoice>>();
+        VendorPricingMetadataRepository.RequestConfiguration config =
+            VendorPricingMetadataRepository.loadRequestConfiguration(route.endpointDeveloperName, false);
+        if (config == null || config.fields == null || config.values == null) return choices;
+
+        String searchKey = VendorEndpointResolver.searchKey(line, options.searchVariantByRowKey);
+        String valueContext = options.preferenceContextByRowKey.get(line.rowKey);
+        Map<String, String> preferenceKeys = new Map<String, String>{
+            'PART_CATALOGS' => 'catalogCodes',
+            'SHIPPING_TYPES' => 'shippingCodes',
+            'WARRANTY_DESCRIPTIONS' => 'warrantyCodes'
+        };
+        for (Vendor_Field_Mapping__mdt field : config.fields) {
+            String sourceCode = String.isBlank(field.Source_Reference__c)
+                ? field.Internal_Field_Code__c : field.Source_Reference__c;
+            if (field.Record_Scope__c != 'PART_ITEM' || field.Source_Type__c != 'REQUEST_CONTEXT' ||
+                field.Transformation_Strategy__c != 'DELIMITED_LIST' || String.isBlank(field.List_Delimiter__c) ||
+                !preferenceKeys.containsKey(sourceCode) || String.isBlank(field.Value_Mapping_Group__c) ||
+                (String.isNotBlank(field.Apply_To_Search_Modes__c) &&
+                    VendorEndpointResolver.searchRank(field.Apply_To_Search_Modes__c, searchKey) == 0)) {
+                continue;
+            }
+            choices.put(preferenceKeys.get(sourceCode),
+                preferenceChoices(config.values, field.Value_Mapping_Group__c, valueContext));
+        }
+
+        // Blank overrides use mapped All for the actual route and context when available.
+        options.catalogCodes = withBroadDefault(options.catalogCodes, choices.get('catalogCodes'));
+        options.shippingCodes = withBroadDefault(options.shippingCodes, choices.get('shippingCodes'));
+        options.warrantyCodes = withBroadDefault(options.warrantyCodes, choices.get('warrantyCodes'));
+        return choices;
+    }
+
+    @TestVisible
+    private static List<PreferenceChoice> preferenceChoices(
+        List<Vendor_Value_Mapping__mdt> mappings, String groupName, String valueContext
+    ) {
+        Map<String, Vendor_Value_Mapping__mdt> winners = new Map<String, Vendor_Value_Mapping__mdt>();
+        Set<String> tiedCodes = new Set<String>();
+        for (Vendor_Value_Mapping__mdt mapping : mappings) {
+            if (mapping.Mapping_Group__c != groupName || String.isBlank(mapping.Internal_Value__c) ||
+                (String.isNotBlank(mapping.Context_Code__c) && mapping.Context_Code__c != valueContext)) {
+                continue;
+            }
+            String key = mapping.Internal_Value__c.trim().toUpperCase();
+            Vendor_Value_Mapping__mdt winner = winners.get(key);
+            Integer scopeRank = preferenceScope(mapping);
+            Integer priorScopeRank = winner == null ? -1 : preferenceScope(winner);
+            Decimal priority = mapping.Priority__c == null ? 100 : mapping.Priority__c;
+            Decimal priorPriority = winner == null || winner.Priority__c == null ? 100 : winner.Priority__c;
+            if (scopeRank > priorScopeRank || (scopeRank == priorScopeRank && priority < priorPriority)) {
+                winners.put(key, mapping);
+                tiedCodes.remove(key);
+            } else if (scopeRank == priorScopeRank && priority == priorPriority) {
+                tiedCodes.add(key);
+            }
+        }
+        List<String> keys = new List<String>(winners.keySet());
+        keys.sort();
+        List<PreferenceChoice> choices = new List<PreferenceChoice>();
+        for (String key : keys) {
+            Vendor_Value_Mapping__mdt winner = winners.get(key);
+            if (!tiedCodes.contains(key) && String.isNotBlank(winner.Vendor_Value__c)) {
+                choices.add(new PreferenceChoice(winner.Internal_Value__c.trim(), winner.Vendor_Value__c));
+            }
+        }
+        return choices;
+    }
+
+    private static Integer preferenceScope(Vendor_Value_Mapping__mdt value) {
+        return (value.Vendor_Endpoint__c == null ? 0 : 2) + (String.isBlank(value.Context_Code__c) ? 0 : 1);
+    }
+
+    @TestVisible
+    private static List<String> withBroadDefault(List<String> selected, List<PreferenceChoice> choices) {
+        if (selected != null && !selected.isEmpty()) return selected;
+        if (choices != null) {
+            for (PreferenceChoice choice : choices) {
+                if (choice.label.trim().equalsIgnoreCase('All')) {
+                    return new List<String>{choice.value};
+                }
+            }
+        }
+        return new List<String>();
     }
 
     @TestVisible
@@ -106,7 +227,12 @@ public with sharing class VendorPricingPartOffers {
                 (vendor == 'TEAL' || new Set<String>{'OEMPart','OEMAftermarket','Aftermarket'}.contains(offer.catalog))) {
                 offer.comparisonAmount = offer.unitPrice * quantity;
             }
-            for (Object raw : VendorPricingRuntime.asList(row.get('warranties'))) {
+            List<Object> warrantyRows = VendorPricingRuntime.asList(row.get('warranties'));
+            Map<String, Object> quotedWarranty = VendorPricingRuntime.asMap(row.get('warranty'));
+            if (vendor == 'TEAL' && !quotedWarranty.isEmpty()) {
+                warrantyRows = new List<Object>{quotedWarranty};
+            }
+            for (Object raw : warrantyRows) {
                 Map<String, Object> warrantyRow = VendorPricingRuntime.asMap(raw);
                 VendorPricingOffer.Warranty warranty = new VendorPricingOffer.Warranty();
                 Decimal idValue = amount(warrantyRow, 'warrantyId');

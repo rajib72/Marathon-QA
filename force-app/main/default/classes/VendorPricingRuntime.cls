@@ -1,5 +1,7 @@
 /** Resolves approved resource endpoints and centralizes response decoding. */
 public with sharing class VendorPricingRuntime {
+    private static final String TEAL_QUANTITY_UNAVAILABLE = 'quantity not available for this oem number ';
+
     public class PricingException extends Exception {}
 
     public static VendorPricingMetadataRepository.CalloutConfiguration endpoint(
@@ -26,6 +28,16 @@ public with sharing class VendorPricingRuntime {
     }
 
     public static Map<String, Object> requireJson(VendorPricingHttpTransport.Response response, String stage) {
+        return requireJson(response, stage, false);
+    }
+
+    public static Map<String, Object> requireTealQuoteJson(VendorPricingHttpTransport.Response response) {
+        return requireJson(response, 'Teal', true);
+    }
+
+    private static Map<String, Object> requireJson(
+        VendorPricingHttpTransport.Response response, String stage, Boolean isTealQuote
+    ) {
         if (response == null || response.success != true) {
             String code = response == null ? 'NO_RESPONSE' : response.code;
             throw new PricingException(stage + ' failed (' + code + ').');
@@ -37,11 +49,68 @@ public with sharing class VendorPricingRuntime {
             throw new PricingException(stage + ' returned invalid JSON.');
         }
         Map<String, Object> data = asMap(raw);
-        if (data.isEmpty() || data.get('error') != null || data.get('succeeded') == false ||
-            String.isNotBlank(toText(data.get('errorMessage')))) {
+        String vendorMessage = toText(data.get('errorMessage'));
+        if (data.isEmpty() || data.get('error') != null || data.get('succeeded') == false) {
             throw new PricingException(stage + ' returned a vendor error.');
         }
+        if (vendorMessage != null) {
+            // Only Teal CreateQuote uses errorMessage for both priced rows and catalog misses.
+            Boolean pricedResponse = 'success'.equalsIgnoreCase(vendorMessage) &&
+                !asList(data.get('partsFound')).isEmpty();
+            if (isTealQuote && tealPartialQuoteWarning(data) != null) {
+                List<Object> pricedRows = new List<Object>();
+                for (Object entry : asList(data.get('partsFound'))) {
+                    Decimal total = toNumber(asMap(entry).get('totalPrice'));
+                    if (total != null && total > 0) {
+                        pricedRows.add(entry);
+                    }
+                }
+                if (!pricedRows.isEmpty()) {
+                    data.put('partsFound', pricedRows);
+                    return data;
+                }
+            }
+            if (!isTealQuote || (!pricedResponse && tealNoQuoteMessage(data) == null)) {
+                throw new PricingException(stage + ' returned a vendor error.');
+            }
+        }
         return data;
+    }
+
+    // A missing or malformed collection must never be classified as an empty search.
+    // Only return static text. Teal can include a VIN or other request data in errorMessage.
+    public static String tealNoQuoteMessage(Map<String, Object> data) {
+        if (data == null || data.get('error') != null || data.get('succeeded') == false ||
+            !(data.get('partsFound') instanceof List<Object>) ||
+            !asList(data.get('partsFound')).isEmpty() || !(data.get('errorMessage') instanceof String)) {
+            return null;
+        }
+        String message = normalizeTealMessage((String) data.get('errorMessage'));
+        if (message.startsWith('no result found for this vin + partdescription - ')) {
+            return 'No match for this VIN and part description. Try a verified OEM part number.';
+        }
+        if (message.startsWith('no result found for this oem part number - ')) {
+            return 'No match for this OEM part number. Verify the number for this vehicle.';
+        }
+        if (message.startsWith(TEAL_QUANTITY_UNAVAILABLE)) {
+            return 'The requested quantity is unavailable for this OEM part number.';
+        }
+        return null;
+    }
+
+    public static String tealPartialQuoteWarning(Map<String, Object> data) {
+        if (data == null || asList(data.get('partsFound')).isEmpty() ||
+            !(data.get('errorMessage') instanceof String)) {
+            return null;
+        }
+        String message = normalizeTealMessage((String) data.get('errorMessage'));
+        return message.startsWith(TEAL_QUANTITY_UNAVAILABLE)
+            ? 'Some matching Teal parts are unavailable in the requested quantity.'
+            : null;
+    }
+
+    private static String normalizeTealMessage(String message) {
+        return message.trim().toLowerCase().replaceAll('\\s+', ' ');
     }
 
     public static Map<String, Object> asMap(Object raw) {

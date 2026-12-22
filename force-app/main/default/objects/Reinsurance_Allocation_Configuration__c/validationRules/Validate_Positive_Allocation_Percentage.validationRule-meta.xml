@@ -1,27 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Validate_Positive_Allocation_Percentage</fullName>
-    <active>false</active>
-    <errorConditionFormula>OR(
-    AND(
-        NOT(ISBLANK(Allocation_Percentage_1__c)),
-        Allocation_Percentage_1__c &lt;= 0
-    ),
-    AND(
-        NOT(ISBLANK(Allocation_Percentage_2__c)),
-        Allocation_Percentage_2__c &lt;= 0
-    ),
-    AND(
-        NOT(ISBLANK(Allocation_Percentage_3__c)),
-        Allocation_Percentage_3__c &lt;= 0
-    ),
-    AND(
-        NOT(ISBLANK(Allocation_Percentage_4__c)),
-        Allocation_Percentage_4__c &lt;= 0
-    ),
-    AND(
-        NOT(ISBLANK(Allocation_Percentage_5__c)),
-        Allocation_Percentage_5__c &lt;= 0
+    <active>true</active>
+    <errorConditionFormula>AND(
+    Active__c,
+    OR(
+        AND(
+            NOT(ISBLANK(TRIM(Reinsurance_Company_1__c))),
+            OR(
+                BLANKVALUE(Allocation_Percentage_1__c, 0) &lt;= 0,
+                Allocation_Percentage_1__c &gt; 1
+            )
+        ),
+        AND(
+            NOT(ISBLANK(TRIM(Reinsurance_Company_2__c))),
+            OR(
+                BLANKVALUE(Allocation_Percentage_2__c, 0) &lt;= 0,
+                Allocation_Percentage_2__c &gt; 1
+            )
+        ),
+        AND(
+            NOT(ISBLANK(TRIM(Reinsurance_Company_3__c))),
+            OR(
+                BLANKVALUE(Allocation_Percentage_3__c, 0) &lt;= 0,
+                Allocation_Percentage_3__c &gt; 1
+            )
+        ),
+        AND(
+            NOT(ISBLANK(TRIM(Reinsurance_Company_4__c))),
+            OR(
+                BLANKVALUE(Allocation_Percentage_4__c, 0) &lt;= 0,
+                Allocation_Percentage_4__c &gt; 1
+            )
+        ),
+        AND(
+            NOT(ISBLANK(TRIM(Reinsurance_Company_5__c))),
+            OR(
+                BLANKVALUE(Allocation_Percentage_5__c, 0) &lt;= 0,
+                Allocation_Percentage_5__c &gt; 1
+            )
+        )
     )
 )</errorConditionFormula>
     <errorMessage>Each configured Allocation Percentage must be greater than 0%.</errorMessage>

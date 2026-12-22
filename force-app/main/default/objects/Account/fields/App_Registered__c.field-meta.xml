@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Registered__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>This field identifies whether the contract holder is registered on the mobile app.</description>
+    <label>App Registered</label>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

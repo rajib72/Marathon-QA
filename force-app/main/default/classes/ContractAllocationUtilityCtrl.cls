@@ -1,6 +1,6 @@
 /**
 * @author: Saurabh Rawat
-* @dateModified: 11-12-2026
+* @dateModified: 16-12-2026
 * @ModifiedBy: Swastika Dey
 * @description: This class manages Contract Funding Allocations based on
 * Insurance Policies and Allocation priorities. Enhanced to create distinct
@@ -10,6 +10,7 @@
 * Reinstatement recovery, company-wise Reserve balances, accurate currency
 * rounding, and Funded_Reserve__c reconciliation while preserving existing
 * non-Reserve Allocation functionality.
+* Missing RAC: Skip Reserve without stopping other Allocations. - 16/12/2026 - Swastika
 */
 public with sharing class ContractAllocationUtilityCtrl {
     // QA trace context. Null for legacy/direct callers; no financial effect.
@@ -230,10 +231,29 @@ public with sharing class ContractAllocationUtilityCtrl {
     private static List<ReserveBucket> buildReserveBuckets(
         InsurancePolicy policy, Reinsurance_Allocation_Configuration__c config
     ) {
-        if (config == null || policy.Written_Reserve__c == null || policy.Written_Reserve__c < 0) {
-            throw new ReserveConfigurationException('Missing Reinsurance configuration or invalid Written Reserve for Contract ' + policy.Id);
-        }
+        if (policy.Written_Reserve__c == null ||
+            policy.Written_Reserve__c < 0) {
+                
+                throw new ReserveConfigurationException(
+                    'Invalid Written Reserve for Contract ' + policy.Id
+                );
+            }
+        
         List<ReserveBucket> buckets = new List<ReserveBucket>();
+        
+        // No matching RAC: Create a 100% No Reinsurance bucket.
+        if (config == null) {
+            
+            ReserveBucket fallbackBucket =
+                new ReserveBucket('No Reinsurance', 100);
+            
+            fallbackBucket.maximum =
+                roundCurrency(policy.Written_Reserve__c);
+            
+            buckets.add(fallbackBucket);
+            
+            return buckets;
+        }
         Set<String> payees = new Set<String>();
         Decimal total = 0;
         for (Integer slot = 1; slot <= 5; slot++) {
@@ -2577,22 +2597,40 @@ latestROPByContractId.put(rop.Contract__c, rop);
                     // =====================================================
                     
                     if (remainingFunding < 0 && configuredContracts.contains(contractId)) {
-                        Decimal reversed = createConfiguredReserveMovements(
-                            currentContract, buildReserveBuckets(currentContract, reserveConfigurations.get(contractId)),
-                            allocationListByContractId.get(contractId), allocationsToInsert,
-                            remainingFunding, true
-                        );
-                        if (reversed != Math.abs(remainingFunding))
-                            throw new ReserveConfigurationException('Insufficient Reserve balance for negative Funding ' + funding.Id);
-                        funding.Time_Processed__c = System.now();
-                        stampFundingAllocationResult(funding);
-                        fundingRecordsToUpdate.add(funding);
-                        currentContract.DLRS_Total_Funded_Amount_from_Funding__c =
-                            (currentContract.DLRS_Total_Funded_Amount_from_Funding__c == null ? 0 :
-                             currentContract.DLRS_Total_Funded_Amount_from_Funding__c) + funding.Funded_Amount__c;
-                        contractsToUpdateMap.put(contractId, currentContract);
-                        continue;
-                    }
+
+    Decimal reversed = createConfiguredReserveMovements(
+        currentContract,
+        buildReserveBuckets(
+            currentContract,
+            reserveConfigurations.get(contractId)
+        ),
+        allocationListByContractId.get(contractId),
+        allocationsToInsert,
+        remainingFunding,
+        true
+    );
+
+    if (reversed != Math.abs(remainingFunding)) {
+
+        throw new ReserveConfigurationException(
+            'Insufficient Reserve balance for negative Funding '
+            + funding.Id
+        );
+    }
+
+    funding.Time_Processed__c = System.now();
+    stampFundingAllocationResult(funding);
+    fundingRecordsToUpdate.add(funding);
+
+    currentContract.DLRS_Total_Funded_Amount_from_Funding__c =
+        (currentContract.DLRS_Total_Funded_Amount_from_Funding__c == null
+         ? 0
+         : currentContract.DLRS_Total_Funded_Amount_from_Funding__c)
+        + funding.Funded_Amount__c;
+
+    contractsToUpdateMap.put(contractId, currentContract);
+    continue;
+}
                     if (remainingFunding < 0) {
                         
                         Decimal remainingToReverse =
@@ -3068,23 +3106,58 @@ ropHandledContracts.add(contractId);
                         }
                         
                         // Configuration-based Reserve is funded only after all other allocations.
-                        if (configuredContracts.contains(contractId) && remainingFunding > 0) {
-                            Decimal allocatedReserve = createConfiguredReserveMovements(
-                                currentContract, buildReserveBuckets(currentContract, reserveConfigurations.get(contractId)),
-                                allocationListByContractId.get(contractId), allocationsToInsert,
-                                remainingFunding, false
-                            );
-                            remainingFunding = roundCurrency(remainingFunding - allocatedReserve);
-                            if (remainingFunding != 0)
-                                throw new ReserveConfigurationException('Funding exceeds configured Reserve capacity for Funding ' + funding.Id);
-                        }
+                        // Configuration-based Reserve is funded only
+// after all other allocations.
+if (configuredContracts.contains(contractId) &&
+    remainingFunding > 0) {
+
+    Decimal allocatedReserve =
+        createConfiguredReserveMovements(
+            currentContract,
+            buildReserveBuckets(
+                currentContract,
+                reserveConfigurations.get(contractId)
+            ),
+            allocationListByContractId.get(contractId),
+            allocationsToInsert,
+            remainingFunding,
+            false
+        );
+
+    remainingFunding = roundCurrency(
+        remainingFunding - allocatedReserve
+    );
+
+    if (remainingFunding != 0) {
+
+        throw new ReserveConfigurationException(
+            'Funding exceeds configured Reserve capacity for Funding '
+            + funding.Id
+        );
+    }
+}
                         // Check this Funding alone, including any recovery rows.
                         if (configuredContracts.contains(contractId)) {
+                            
                             Decimal planned = 0;
-                            for (Integer i = firstNewAllocation; i < allocationsToInsert.size(); i++)
-                                planned += roundCurrency(allocationsToInsert[i].Allocation_Amount__c);
-                            if (roundCurrency(planned) != roundCurrency(funding.Funded_Amount__c))
-                                throw new ReserveConfigurationException('Funding allocation total mismatch: ' + funding.Id);
+                            
+                            for (Integer i = firstNewAllocation;
+                                 i < allocationsToInsert.size(); i++) {
+                                     
+                                     planned += roundCurrency(
+                                         allocationsToInsert[i].Allocation_Amount__c
+                                     );
+                                 }
+                            
+                            
+                            
+                            if (roundCurrency(planned)
+    != roundCurrency(funding.Funded_Amount__c)) {
+                                    
+                                    throw new ReserveConfigurationException(
+                                        'Funding allocation total mismatch: ' + funding.Id
+                                    );
+                                }
                         }
                         // After all allocations & calculations succeed
                         if (allocationsToInsert.size() > 0 || funding.Funded_Amount__c != 0) {

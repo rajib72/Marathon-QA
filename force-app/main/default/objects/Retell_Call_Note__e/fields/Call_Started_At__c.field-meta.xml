@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Call_Started_At__c</fullName>
+    <description>MIB-177: when the Retell call started (used in the note title).</description>
+    <isFilteringDisabled>false</isFilteringDisabled>
+    <isNameField>false</isNameField>
+    <isSortingDisabled>false</isSortingDisabled>
+    <label>Call Started At</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

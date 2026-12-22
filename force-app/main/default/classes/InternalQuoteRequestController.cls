@@ -20,6 +20,9 @@ public with sharing class InternalQuoteRequestController {
     private static QuoteService.ResponseGenerator testAutoResponseOverride;
 
     @TestVisible
+    private static QuoteService.EnduranceRequest lastAutoRequest;
+
+    @TestVisible
     private static Map<String, List<CalculationMatrixRow>> testMatrixRowsByName;
 
     // ============================================================
@@ -387,12 +390,29 @@ public with sharing class InternalQuoteRequestController {
             requestObj.Original_State = state.trim();
             requestObj.Client = client.trim();
 
-            if (options != null && options.size() == 1 && options[0] != null) {
-                String selectedOption = options[0].trim();
-                if (selectedOption.equalsIgnoreCase('UpTo') || selectedOption.equalsIgnoreCase('AddOn')) {
-                    requestObj.UpToorAddOn = selectedOption;
+            if (options != null && !options.isEmpty()) {
+                List<String> expireModes = new List<String>();
+                List<String> selectedOptionNames = new List<String>();
+                for (String opt : options) {
+                    if (String.isBlank(opt)) {
+                        continue;
+                    }
+                    String cleaned = opt.trim();
+                    if (cleaned.equalsIgnoreCase('UpTo') || cleaned.equalsIgnoreCase('AddOn')) {
+                        expireModes.add(cleaned);
+                    } else {
+                        selectedOptionNames.add(cleaned);
+                    }
+                }
+                if (expireModes.size() == 1) {
+                    requestObj.UpToorAddOn = expireModes[0];
+                }
+                if (!selectedOptionNames.isEmpty()) {
+                    requestObj.Option_1 = String.join(selectedOptionNames, ';');
                 }
             }
+
+            lastAutoRequest = requestObj;
 
             QuoteService.ResponseGenerator responseObj =
                 (Test.isRunningTest() && testAutoResponseOverride != null)

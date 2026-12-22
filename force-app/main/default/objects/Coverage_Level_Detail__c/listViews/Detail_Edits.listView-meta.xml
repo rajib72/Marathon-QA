@@ -4,6 +4,9 @@
     <columns>Coverage_Level__c</columns>
     <columns>NAME</columns>
     <columns>Is_Covered__c</columns>
+    <columns>Coverage_Status__c</columns>
+    <columns>Coverage_Condition__c</columns>
+    <columns>Limit_of_Liability__c</columns>
     <columns>Loss_Component__c</columns>
     <columns>Loss_Category_lu__c</columns>
     <columns>Max_Component_Coverage_Amt__c</columns>

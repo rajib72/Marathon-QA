@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TRS_Reimbursement_Preference__c</fullName>
+    <label>Reimbursement Preference</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>PayPal</fullName>
+                <default>false</default>
+                <label>PayPal</label>
+            </value>
+            <value>
+                <fullName>CashApp</fullName>
+                <default>false</default>
+                <label>CashApp</label>
+            </value>
+            <value>
+                <fullName>Venmo</fullName>
+                <default>false</default>
+                <label>Venmo</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

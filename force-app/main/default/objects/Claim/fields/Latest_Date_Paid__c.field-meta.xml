@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Latest_Date_Paid__c</fullName>
+    <description>the most recent &quot;Paid Date&quot; from the associated Claim Item’s &quot;Paid Date&quot;</description>
+    <label>Latest Paid Date</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Date</type>
+</CustomField>

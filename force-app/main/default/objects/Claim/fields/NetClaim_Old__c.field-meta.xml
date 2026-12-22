@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>NetClaim_Old__c</fullName>
+    <description>Rollup summary field that sum up the NetClaim field from Claim Item records</description>
+    <label>Net Claim Old</label>
+    <summarizedField>ClaimItem.Quantity__c</summarizedField>
+    <summaryForeignKey>ClaimItem.ClaimId</summaryForeignKey>
+    <summaryOperation>sum</summaryOperation>
+    <trackHistory>false</trackHistory>
+    <type>Summary</type>
+</CustomField>

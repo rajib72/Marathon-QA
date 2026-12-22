@@ -4,15 +4,15 @@
     <protected>false</protected>
     <values>
         <field>Accept_Header__c</field>
-        <value xsi:nil="true"/>
+        <value xsi:type="xsd:string">application/json</value>
     </values>
     <values>
         <field>Active__c</field>
-        <value xsi:type="xsd:boolean">false</value>
+        <value xsi:type="xsd:boolean">true</value>
     </values>
     <values>
         <field>Configuration_Status__c</field>
-        <value xsi:type="xsd:string">DRAFT</value>
+        <value xsi:type="xsd:string">APPROVED</value>
     </values>
     <values>
         <field>Description__c</field>
@@ -20,7 +20,7 @@
     </values>
     <values>
         <field>Error_Parser_Strategy__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">HTTP_JSON_ENVELOPE</value>
     </values>
     <values>
         <field>Execution_Mode__c</field>
@@ -64,11 +64,11 @@
     </values>
     <values>
         <field>Request_Builder_Strategy__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">CUSTOM_STRATEGY</value>
     </values>
     <values>
         <field>Request_Content_Type__c</field>
-        <value xsi:nil="true"/>
+        <value xsi:type="xsd:string">application/json</value>
     </values>
     <values>
         <field>Requires_Authentication__c</field>
@@ -80,11 +80,11 @@
     </values>
     <values>
         <field>Response_Parser_Strategy__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">CUSTOM_STRATEGY</value>
     </values>
     <values>
         <field>Shipping_Cost_Mode__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIRMATION</value>
+        <value xsi:type="xsd:string">INCLUDED_IN_QUOTE</value>
     </values>
     <values>
         <field>Supported_Search_Modes__c</field>
@@ -128,7 +128,7 @@
     </values>
     <values>
         <field>Tax_Cost_Mode__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIRMATION</value>
+        <value xsi:type="xsd:string">ORDER_LEVEL_ONLY</value>
     </values>
     <values>
         <field>Timeout_Milliseconds__c</field>

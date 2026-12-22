@@ -8,23 +8,24 @@
     </values>
     <values>
         <field>Active__c</field>
-        <value xsi:type="xsd:boolean">false</value>
+        <value xsi:type="xsd:boolean">true</value>
     </values>
     <values>
         <field>Authentication_Strategy__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">NAMED_CREDENTIAL</value>
     </values>
     <values>
         <field>Configuration_Notes__c</field>
-        <value xsi:type="xsd:string">Awaiting vendor API documentation and confirmation of real-time pricing capability. Vendor remains excluded from pricing execution.</value>
+        <value xsi:type="xsd:string">QA on-demand ALLDATA Labor
+Standard Time via ALLDATA_API_QA. Applies to Adjusted Quantity. Excluded from automatic Part searches.</value>
     </values>
     <values>
         <field>Configuration_Status__c</field>
-        <value xsi:type="xsd:string">AWAITING_VENDOR_DOCUMENTATION</value>
+        <value xsi:type="xsd:string">APPROVED</value>
     </values>
     <values>
         <field>Default_Error_Parser__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">HTTP_JSON_ENVELOPE</value>
     </values>
     <values>
         <field>Default_Quote_Validity_Minutes__c</field>
@@ -32,11 +33,11 @@
     </values>
     <values>
         <field>Default_Request_Builder__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">NONE</value>
     </values>
     <values>
         <field>Default_Response_Parser__c</field>
-        <value xsi:type="xsd:string">PENDING_CONFIGURATION</value>
+        <value xsi:type="xsd:string">CUSTOM_STRATEGY</value>
     </values>
     <values>
         <field>Default_Timeout_Milliseconds__c</field>
@@ -68,7 +69,7 @@
     </values>
     <values>
         <field>Supports_Real_Time_Pricing__c</field>
-        <value xsi:type="xsd:boolean">false</value>
+        <value xsi:type="xsd:boolean">true</value>
     </values>
     <values>
         <field>Token_Expiry_Buffer_Seconds__c</field>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ValidationRule xmlns="http://soap.sforce.com/soap/04/metadata">
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Restrict_Repair_Shop_Account_Edit</fullName>
     <active>true</active>
     <description>Restricts all profiles except Management, Data Uploader, and System Administrator from directly editing Repair_Shop_Account__c on Claim outside the Add Repair Shop process.</description>

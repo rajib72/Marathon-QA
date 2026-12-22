@@ -15,7 +15,7 @@
     <columns>Reinsurance_Company_4__c</columns>
     <columns>Allocation_Percentage_4__c</columns>
     <columns>Reinsurance_Company_5__c</columns>
-    <columns>Allocation_Percentage_5__c</columns>
+    <columns>CREATED_DATE</columns>
     <filterScope>Everything</filterScope>
     <label>All</label>
 </ListView>

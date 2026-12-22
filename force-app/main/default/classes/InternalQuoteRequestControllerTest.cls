@@ -221,6 +221,22 @@ private class InternalQuoteRequestControllerTest {
         System.assertEquals(100, results[0].monthlyDealerCost);
         System.assertEquals('Turbo', results[0].surcharges);
         System.assertEquals('C1', results[0].rateClass);
+        System.assertEquals('AddOn', InternalQuoteRequestController.lastAutoRequest.UpToorAddOn);
+        System.assertEquals(null, InternalQuoteRequestController.lastAutoRequest.Option_1);
+
+        // Verify Auto options (e.g. Commercial Use, Maintenance) are forwarded into Option_1
+        InternalQuoteRequestController.getQuotes(
+            'Auto',
+            'Endurance',
+            'Marathon MBI',
+            '11,461',
+            'CA',
+            'JN1BV7AR9FM419178',
+            new List<String>{ 'Commercial Use', 'Maintenance' },
+            null
+        );
+        System.assertEquals(null, InternalQuoteRequestController.lastAutoRequest.UpToorAddOn);
+        System.assertEquals('Commercial Use;Maintenance', InternalQuoteRequestController.lastAutoRequest.Option_1);
 
         // Also verify exception wrapping when live QuoteService.calculateQuotes runs without matrix data
         InternalQuoteRequestController.testAutoResponseOverride = null;

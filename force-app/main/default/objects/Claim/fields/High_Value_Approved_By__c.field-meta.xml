@@ -3,7 +3,6 @@
     <fullName>High_Value_Approved_By__c</fullName>
     <deleteConstraint>SetNull</deleteConstraint>
     <description>Manager who approved the High-Value Claim.</description>
-    <externalId>false</externalId>
     <label>High-Value Approved By</label>
     <referenceTo>User</referenceTo>
     <relationshipName>ApprovedHighValueClaims</relationshipName>

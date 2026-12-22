@@ -2,7 +2,6 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>High_Value_Approval_Status__c</fullName>
     <description>Status of High-Value Approval for claims with qualifying items totaling $15,000 or more.</description>
-    <externalId>false</externalId>
     <label>High-Value Approval Status</label>
     <required>false</required>
     <trackHistory>true</trackHistory>

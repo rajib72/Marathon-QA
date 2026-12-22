@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Denial_Reason__c</fullName>
+    <label>Denial Reason</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Continued Operation</fullName>
+                <default>false</default>
+                <label>Continued Operation</label>
+            </value>
+            <value>
+                <fullName>Contract Expired</fullName>
+                <default>false</default>
+                <label>Contract Expired</label>
+            </value>
+            <value>
+                <fullName>InoperativeOdometerTrueMileageUnknown</fullName>
+                <default>false</default>
+                <label>Inoperative Odometer True Mileage Unknown</label>
+            </value>
+            <value>
+                <fullName>Ineligable Vehicle</fullName>
+                <default>false</default>
+                <label>Ineligable Vehicle</label>
+            </value>
+            <value>
+                <fullName>Lack of Maintenance</fullName>
+                <default>false</default>
+                <label>Lack of Maintenance</label>
+            </value>
+            <value>
+                <fullName>Commercial Usage</fullName>
+                <default>false</default>
+                <label>Commercial Usage</label>
+            </value>
+            <value>
+                <fullName>Limit of Liability Met</fullName>
+                <default>false</default>
+                <label>Limit of Liability Met</label>
+            </value>
+            <value>
+                <fullName>Loss of Fluids</fullName>
+                <default>false</default>
+                <label>Loss of Fluids</label>
+            </value>
+            <value>
+                <fullName>Misuse Abuse</fullName>
+                <default>false</default>
+                <label>Misuse Abuse</label>
+            </value>
+            <value>
+                <fullName>NC Consequential Damage</fullName>
+                <default>false</default>
+                <label>NC Consequential Damage</label>
+            </value>
+            <value>
+                <fullName>NC Part Failures</fullName>
+                <default>false</default>
+                <label>NC Part Failures</label>
+            </value>
+            <value>
+                <fullName>NC Resulting Damage</fullName>
+                <default>false</default>
+                <label>NC Resulting Damage</label>
+            </value>
+            <value>
+                <fullName>No Failures Demonostrated</fullName>
+                <default>false</default>
+                <label>No Failures Demonostrated</label>
+            </value>
+            <value>
+                <fullName>No Prior Authorization</fullName>
+                <default>false</default>
+                <label>No Prior Authorization</label>
+            </value>
+            <value>
+                <fullName>Overheating</fullName>
+                <default>false</default>
+                <label>Overheating</label>
+            </value>
+            <value>
+                <fullName>Pre-Existing Condition</fullName>
+                <default>false</default>
+                <label>Pre-Existing Condition</label>
+            </value>
+            <value>
+                <fullName>Reduced Operating Performance</fullName>
+                <default>false</default>
+                <label>Reduced Operating Performance</label>
+            </value>
+            <value>
+                <fullName>Salvage Vehicle</fullName>
+                <default>false</default>
+                <label>Salvage Vehicle</label>
+            </value>
+            <value>
+                <fullName>General Maintenance</fullName>
+                <default>false</default>
+                <label>General Maintenance</label>
+            </value>
+            <value>
+                <fullName>Modifications</fullName>
+                <default>false</default>
+                <label>Modifications</label>
+            </value>
+            <value>
+                <fullName>Factory Warranty Coverage/TSB/Recall</fullName>
+                <default>false</default>
+                <label>Factory Warranty Coverage/TSB/Recall</label>
+            </value>
+            <value>
+                <fullName>Still in Validation Period</fullName>
+                <default>false</default>
+                <label>Still in Validation Period</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coverage_Level_Name__c</fullName>
+    <description>Name of the coverage level, shown in the Update CLD Coverage screen&apos;s tables (which can&apos;t show a lookup&apos;s name). Added by MIB-175.</description>
+    <externalId>false</externalId>
+    <formula>Coverage_Level__r.Name</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <inlineHelpText>Name of this detail&apos;s coverage level.</inlineHelpText>
+    <label>Coverage Level Name</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

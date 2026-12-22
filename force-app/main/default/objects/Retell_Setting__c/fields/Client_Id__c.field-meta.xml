@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Client_Id__c</fullName>
+    <description>MIB-179: consumer key of the External Client App &quot;API Client - Retell&quot;. RetellClaimForwarder uses it to log in as the Retell user (client credentials). Set per org in the org default; never in Git; tracked in admin/token-rotation.md.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Consumer key of API Client - Retell. Set by an admin; never share it.</inlineHelpText>
+    <label>Client Id</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

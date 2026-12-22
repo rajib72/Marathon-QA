@@ -13,6 +13,8 @@ import {
 } from 'lightning/platformWorkspaceApi';
 import LightningConfirm from 'lightning/confirm';
 import VendorPricingDemoModal from 'c/vendorPricingDemoModal';
+import VendorPricingModal from 'c/vendorPricingModal';
+import saveClaimItemsWithVendorQuotes from '@salesforce/apex/ClaimItemGridController.saveClaimItemsWithVendorQuotes';
 
 import CLAIM_ITEM_OBJECT from '@salesforce/schema/ClaimItem';
 import STATUS_FIELD from '@salesforce/schema/ClaimItem.Status__c';
@@ -71,6 +73,36 @@ export default class ClaimItemEditor_lwc extends LightningElement {
     @api recordId;
     // Feature is OFF by default; enable only on the QA Claim record page for a controlled demo.
     @api enablePricingDemo = false;
+    @api enableVendorPricing = false;
+    // Retain the public property for existing Claim record page assignments.
+    @api enableVendorOrdering = false;
+
+    pendingVendorQuotes = new Map();
+    livePricingOpen = false;
+
+    get showPricingDemo() {
+        return this.enablePricingDemo && !this.enableVendorPricing;
+    }
+
+    get rowPricingDisabled() {
+        return !this.enableVendorPricing || !this.recordId || this.isLoading || this.livePricingOpen ||
+            !this.isEditorExpanded || this.claimStatus === 'Closed' ||
+            INACTIVE_CONTRACT_STATUSES.includes(this.contractStatus);
+    }
+
+    get selectedPricingRows() {
+        return this.data.filter((row) => row.isSelected && ['Part', 'Labor'].includes(row.Detail_Type__c));
+    }
+
+    get bulkPricingLabel() {
+        const selected = this.selectedPricingRows;
+        return selected.length && selected.every((row) => row.Detail_Type__c === 'Labor')
+            ? 'Find Labor Time' : 'Find Parts Pricing';
+    }
+
+    get quoteRequestDisabled() {
+        return this.rowPricingDisabled || this.selectedPricingRows.length === 0;
+    }
 
     @wire(IsConsoleNavigation)
     isConsoleNavigation;
@@ -446,6 +478,8 @@ export default class ClaimItemEditor_lwc extends LightningElement {
 
         if (data) {
             this.data = (data || []).map((row) => this.initializeRow(row));
+            this.pendingVendorQuotes.clear();
+            this.originalData = this.cloneRows(this.data);
             this.recalculateAllRows();
             this.originalData = this.cloneRows(this.data);
             this.selectedRows = [];
@@ -530,6 +564,8 @@ export default class ClaimItemEditor_lwc extends LightningElement {
                 ? 'read-only-field job-number-field read-only-field_error'
                 : 'read-only-field job-number-field',
             isPricingPartRow: row.Detail_Type__c === 'Part',
+            livePricingLabel: row.Detail_Type__c === 'Part' ? 'Find Parts Pricing' :
+                (row.Detail_Type__c === 'Labor' ? 'Find Labor Time' : ''),
             rowClass: row.isSelected
                 ? 'claim-item-record selected-row'
                 : 'claim-item-record'
@@ -571,6 +607,12 @@ export default class ClaimItemEditor_lwc extends LightningElement {
     }
 
     markDirty() {
+        if (this.data.some((row) => row.Vendor_Quote_Number__c)) {
+            this.data = this.data.map((row) => {
+                const current = this.reconcileVendorQuote(row);
+                return row === current ? row : this.updateRowPresentation(this.calculateRowAmounts(current));
+            });
+        }
         this.isDirty = true;
     }
 
@@ -725,7 +767,7 @@ export default class ClaimItemEditor_lwc extends LightningElement {
     }
 
     calculateRowAmounts(row) {
-        const updatedRow = { ...row };
+        const updatedRow = { ...this.reconcileVendorQuote(row) };
 
         const quantity = this.isBlank(updatedRow.Quantity__c)
             ? 0
@@ -738,8 +780,17 @@ export default class ClaimItemEditor_lwc extends LightningElement {
         const deductible = this.isBlank(updatedRow.Deductible__c)
             ? 0
             : Number(updatedRow.Deductible__c);
+        const adjustment = Number(updatedRow.Adjustment__c || 0);
 
-        const subtotal = quantity * rate;
+        if (updatedRow.Detail_Type__c === 'Part' && updatedRow.Vendor_Quote_Number__c) {
+            const subtotal = rate + adjustment;
+            updatedRow.Subtotal__c = Number(subtotal.toFixed(2));
+            updatedRow.Tax_New__c = 0;
+            updatedRow.NetClaim__c = Number((subtotal - deductible).toFixed(2));
+            return updatedRow;
+        }
+
+        const baseAmount = quantity * rate;
 
         const hasLaborTaxRate =
             !this.isBlank(this.claimLaborTaxRate) &&
@@ -782,11 +833,11 @@ export default class ClaimItemEditor_lwc extends LightningElement {
         } else if (isRepairShopPayee) {
             if (updatedRow.Detail_Type__c === 'Labor') {
                 taxNew = hasLaborTaxRate
-                    ? subtotal * this.normalizeTaxRate(this.claimLaborTaxRate)
+                    ? baseAmount * this.normalizeTaxRate(this.claimLaborTaxRate)
                     : existingCalculatedTax;
             } else if (updatedRow.Detail_Type__c === 'Part') {
                 taxNew = hasPartsTaxRate
-                    ? subtotal * this.normalizeTaxRate(this.claimPartsTaxRate)
+                    ? baseAmount * this.normalizeTaxRate(this.claimPartsTaxRate)
                     : existingCalculatedTax;
             } else {
                 taxNew = 0;
@@ -799,6 +850,7 @@ export default class ClaimItemEditor_lwc extends LightningElement {
             taxNew = 0;
         }
 
+        const subtotal = baseAmount + adjustment;
         updatedRow.Subtotal__c = Number(subtotal.toFixed(2));
 
         updatedRow.Tax_New__c = Number(
@@ -1003,6 +1055,110 @@ if (
         });
 
         this.markDirty();
+    }
+
+    async handleGetQuotes() {
+        if (this.quoteRequestDisabled) return;
+        await this.openLivePricing(this.selectedPricingRows);
+    }
+
+    async handleLivePricingForRow(event) {
+        if (this.rowPricingDisabled) return;
+        const row = this.data.find((item) => item.uniqueKey === event.currentTarget.dataset.id);
+        if (row && ['Part', 'Labor'].includes(row.Detail_Type__c)) {
+            await this.openLivePricing([row]);
+        }
+    }
+
+    async openLivePricing(rows) {
+        if (this.rowPricingDisabled || rows.length === 0) return;
+        const claimId = this.recordId;
+        const isPartOnly = rows.every((row) => row.Detail_Type__c === 'Part');
+        const isLaborOnly = rows.every((row) => row.Detail_Type__c === 'Labor');
+        const label = isPartOnly ? 'Parts Pricing Comparison' : (isLaborOnly ? 'Labor Standard Time' : 'Vendor Pricing');
+        const signatures = new Map(rows.map((row) => [row.uniqueKey, this.vendorInputSignature(row)]));
+        const selectedLines = rows.map((row) => ({
+            rowKey: row.uniqueKey,
+            claimItemId: row.Id || null,
+            detailType: row.Detail_Type__c,
+            partNumber: row.Part_Number__c || '',
+            adjustedQuantity: row.Quantity__c === '' ? null : row.Quantity__c,
+            coverageLevelDetailId: row.Coverage_Level_Detail__c || null,
+            description: row.Description || '',
+            jobNumber: row.Job_Number__c,
+            lossComponentName: row.CoverageLevelDetailName
+        }));
+        this.livePricingOpen = true;
+        try {
+            const selections = await VendorPricingModal.open({
+                label, size: 'large', claimId, selectedLines
+            });
+            if (this.recordId !== claimId || !Array.isArray(selections) || selections.length === 0) return;
+            this.applyVendorSelections(selections, signatures);
+        } catch (error) {
+            this.showToast('Vendor Pricing', error?.body?.message || error?.message || 'Unable to open Vendor Pricing.', 'error');
+        } finally {
+            this.livePricingOpen = false;
+        }
+    }
+
+    applyVendorSelections(selections, signatures) {
+        const selected = new Map(selections.map((choice) => [choice.rowKey, choice]));
+        let count = 0;
+        this.data = this.data.map((row) => {
+            const choice = selected.get(row.uniqueKey);
+            if (!choice || signatures.get(row.uniqueKey) !== this.vendorInputSignature(row)) return row;
+            let update = { ...row };
+            if (choice.detailType === 'Part') {
+                if (!choice.quoteToken) return row;
+                update.Vendor_Quote_Number__c = choice.quoteNumber;
+                update.Rate__c = choice.total;
+                update.isRateManuallyChanged = true;
+                update.Rate__cError = '';
+                this.pendingVendorQuotes.set(row.uniqueKey, {
+                    token: choice.quoteToken, signature: this.vendorInputSignature(update), rate: choice.total
+                });
+            } else {
+                update.Quantity__c = choice.standardTime;
+                update.Quantity__cError = '';
+                update.Payee_Name__c = choice.payeeId;
+                update.PayeeName = choice.payeeName;
+                if (choice.payeeId === this.repairShopAccountId) update.PayeeRecordType = 'Repair Shop';
+                update.PayeeErrorClass = 'lookup-control';
+            }
+            count += 1;
+            return this.updateRowPresentation(this.calculateRowAmounts(update));
+        });
+        if (count > 0) {
+            this.markDirty();
+            this.showToast('Vendor Pricing', 'Selections applied to the editor. Save to keep them.', 'success');
+        }
+        if (count < selections.length) {
+            this.showToast('Vendor Pricing', 'A selected row changed. Get another quote for that row.', 'warning');
+        }
+    }
+
+    vendorInputSignature(row) {
+        return JSON.stringify([
+            row.Detail_Type__c, (row.Part_Number__c || '').trim(), Number(row.Quantity__c),
+            row.Coverage_Level_Detail__c || '', row.Payee_Name__c || ''
+        ]);
+    }
+
+    reconcileVendorQuote(row) {
+        if (!row.Vendor_Quote_Number__c) return row;
+        const pending = this.pendingVendorQuotes.get(row.uniqueKey);
+        const original = this.originalData.find((item) => item.uniqueKey === row.uniqueKey &&
+            item.Vendor_Quote_Number__c === row.Vendor_Quote_Number__c);
+        const signature = pending?.signature || (original ? this.vendorInputSignature(original) : null);
+        const quotedRate = pending?.rate ?? original?.Rate__c;
+        const sameRate = Number(row.Rate__c) === Number(quotedRate);
+        if (signature === null || (signature === this.vendorInputSignature(row) && sameRate)) return row;
+
+        this.pendingVendorQuotes.delete(row.uniqueKey);
+        const next = { ...row, Vendor_Quote_Number__c: null };
+        if (sameRate) next.Rate__c = null;
+        return next;
     }
 
     async handleOpenVendorPricingForSelection() {
@@ -1551,10 +1707,14 @@ if (
         this.isLoading = true;
 
         try {
-            await saveClaimItems({
-                claimId: this.recordId,
-                items: this.data
-            });
+            const quoteTokens = this.data.map((row) => this.pendingVendorQuotes.get(row.uniqueKey)?.token || null);
+            const payload = { claimId: this.recordId, items: this.data };
+            if (quoteTokens.some(Boolean)) {
+                await saveClaimItemsWithVendorQuotes({ ...payload, quoteTokens });
+            } else {
+                await saveClaimItems(payload);
+            }
+            this.pendingVendorQuotes.clear();
 
             this.showToast(
                 'Success',
@@ -1598,6 +1758,7 @@ if (
     }
 
     handleCancel() {
+        this.pendingVendorQuotes.clear();
         this.data = this.cloneRows(this.originalData).map((row) =>
             this.updateRowPresentation({ ...row, isSelected: false })
         );
@@ -1714,10 +1875,10 @@ if (
         this.showAuthorizeAllLines = false;
     }
 
-    handleAuthorizeFlowStatusChange(event) {
+    async handleAuthorizeFlowStatusChange(event) {
         if (['FINISHED', 'FINISHED_SCREEN'].includes(event.detail.status)) {
             this.closeAuthorizeAllLines();
-            this.refreshGridAfterFlow();
+            await this.refreshGridAfterFlow();
         }
     }
 

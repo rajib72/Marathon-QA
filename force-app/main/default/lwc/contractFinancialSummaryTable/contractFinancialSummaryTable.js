@@ -8,6 +8,9 @@ import getAllocationTotals from '@salesforce/apex/ContractSummaryTableController
 // field-level security applies (a field the user can't see shows blank).
 // The Funding table's Funding and ROP columns are the contract's funding (P)
 // and ROP (R) allocation totals by descriptor, read from Apex in user mode.
+// A blank amount shows as 0 (2026-12-18). A cell stays empty only when the
+// type has no field for that column, or the user can't read the field or
+// the allocations.
 export default class ContractFinancialSummaryTable extends LightningElement {
     @api tableName = 'Commissions';
 
@@ -87,16 +90,28 @@ export default class ContractFinancialSummaryTable extends LightningElement {
         return !this.error && (!this.config || !this.record || (this.hasAllocationColumns && !this.allocationTotals));
     }
 
+    // Returns the amount, 0 for a blank amount, or null (empty cell) when there is
+    // no field for this column or the user can't read it
     cellValue(row, col) {
         const allocationType = this.config.allocationColumns ? this.config.allocationColumns[col] : undefined;
         if (allocationType) {
-            const totals = this.allocationTotals && this.allocationTotals.totals ? this.allocationTotals.totals[row.label] : undefined;
+            if (!this.allocationTotals || this.allocationTotals.accessible === false) {
+                return null;
+            }
+            const totals = this.allocationTotals.totals ? this.allocationTotals.totals[row.label] : undefined;
             const amount = totals ? totals[allocationType] : undefined;
-            return amount !== null && amount !== undefined ? Number(amount) : null;
+            return amount !== null && amount !== undefined ? Number(amount) : 0;
         }
         const apiName = row.fields[col];
-        const field = apiName ? this.record.fields[apiName] : undefined;
-        return field && field.value !== null && field.value !== undefined ? Number(field.value) : null;
+        if (!apiName) {
+            return null;
+        }
+        // optionalFields leaves out a field the user can't read
+        const field = this.record.fields[apiName];
+        if (!field) {
+            return null;
+        }
+        return field.value !== null && field.value !== undefined ? Number(field.value) : 0;
     }
 
     get rows() {

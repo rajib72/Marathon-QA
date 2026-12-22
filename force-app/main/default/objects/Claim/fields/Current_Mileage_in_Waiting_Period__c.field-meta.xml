@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Current_Mileage_in_Waiting_Period__c</fullName>
+    <formula>AND(
+    Mileage__c &gt;= PolicyNumber.Vehicle_Mileage_at_Contract_Inception__c,
+    Mileage__c &lt;= PolicyNumber.Effective_Mileage__c,
+    PolicyNumber.RecordType.Name = &quot;Auto Warranty&quot;
+)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Current Mileage in Waiting Period</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Payment_via_Fax__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Indicates whether the payment information must be sent to the repair shop via FAX rather than email. Set by PaymentIntegrationHandler.</description>
+    <label>Payment via FAX</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

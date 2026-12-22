@@ -1,0 +1,222 @@
+<template>
+    <lightning-modal-header label={modalTitle}></lightning-modal-header>
+
+    <lightning-modal-body>
+        <template lwc:if={hasPartRows}>
+            <div class="comparison-toolbar">
+                <p>Compare part cost for the adjusted quantity. The verified vendor total is used for Adjusted Rate.</p>
+                <button class="slds-button slds-button_neutral" type="button" aria-expanded={preferencesOpen}
+                    onclick={handleTogglePreferences}>
+                    {preferenceButtonLabel}
+                </button>
+            </div>
+            <template lwc:if={preferencesOpen}>
+                <section class="preferences" aria-label="Teal pricing preferences">
+                    <h2 class="section-title">Teal Pricing Preferences</h2>
+                    <p>Use one set of preferences for the selected Part items with Teal pricing.</p>
+                    <template lwc:if={hasSharedPreferences}>
+                        <div class="preference-options">
+                            <template for:each={preferenceFields} for:item="field">
+                                <lightning-combobox key={field.name} name={field.name} label={field.label}
+                                    value={field.value} options={field.options} disabled={field.disabled}
+                                    onchange={handlePreferenceChange}>
+                                </lightning-combobox>
+                            </template>
+                        </div>
+                        <div class="preference-actions">
+                            <lightning-button label="Search Teal" variant="brand" onclick={handleSearchTeal}
+                                disabled={searchTealDisabled}>
+                            </lightning-button>
+                        </div>
+                    </template>
+                    <template lwc:if={tealSearchPending}>
+                        <p class="status-text" role="status">Getting Teal pricing…</p>
+                    </template>
+                    <template lwc:elseif={hasSharedPreferences}>
+                        <p class="status-text">Quick search uses all supported options where configured.</p>
+                    </template>
+                    <template lwc:else>
+                        <p class="status-text" role="status">No Teal pricing preferences are available for this selection.</p>
+                    </template>
+                </section>
+            </template>
+        </template>
+        <template for:each={displayRows} for:item="row">
+            <section key={row.key} class="item" aria-label={row.title}>
+                <template lwc:if={hasMultipleRows}>
+                    <h2 class="section-title">{row.title}</h2>
+                </template>
+                <template lwc:else>
+                    <h2 class="section-title">Selected Claim Item</h2>
+                </template>
+                <dl class="item-context">
+                    <div><dt>Job</dt><dd>{row.job}</dd></div>
+                    <template lwc:if={row.isPart}>
+                        <div><dt>Part Number</dt><dd>{row.partNumber}</dd></div>
+                    </template>
+                    <div><dt>Loss Component</dt><dd>{row.lossComponent}</dd></div>
+                    <div><dt>Adjusted Qty</dt><dd>{row.adjustedQuantity}</dd></div>
+                </dl>
+
+                <template lwc:if={row.isPart}>
+                    <p class="search-basis">Search using <strong>{row.searchBasis}</strong></p>
+                    <template lwc:if={row.pending}>
+                        <p class="status-text" role="status">Getting quotes from {row.pendingVendors}…</p>
+                    </template>
+                    <template lwc:if={row.hasOffers}>
+                        <h3 class="quote-results-title">Live Vendor Quotes <span>({row.offerCount})</span></h3>
+                        <div class="quote-grid">
+                            <template for:each={row.cards} for:item="offer">
+                                <article key={offer.key} class={offer.cardClass}>
+                                    <header class="quote-heading">
+                                        <div>
+                                            <h3>{offer.vendorLabel}</h3>
+                                            <p>{offer.catalog}</p>
+                                        </div>
+                                        <template lwc:if={offer.isLowest}>
+                                            <span class="lowest-label">Lowest comparable</span>
+                                        </template>
+                                    </header>
+
+                                    <div class="quote-amount">
+                                        <span class="field-label">Comparable Price</span>
+                                        <strong>{offer.comparableText}</strong>
+                                        <template lwc:if={offer.unitPriceText}>
+                                            <p>{offer.unitPriceText} per unit × {offer.quantity}</p>
+                                        </template>
+                                    </div>
+
+                                    <dl class="quote-fields">
+                                        <div><dt>Shipping Method</dt><dd>{offer.shippingMethod}</dd></div>
+                                        <template lwc:if={offer.shippingText}>
+                                            <div><dt>Shipping</dt><dd>{offer.shippingText}</dd></div>
+                                        </template>
+                                        <div><dt>Vendor Total Price</dt><dd>{offer.totalText}</dd></div>
+                                        <div><dt>Availability</dt><dd>{offer.availability}</dd></div>
+                                        <template lwc:if={offer.deliveryText}>
+                                            <div><dt>Estimated Delivery</dt><dd>{offer.deliveryText}</dd></div>
+                                        </template>
+                                        <div><dt>Warranty</dt><dd>{offer.warrantyText}</dd></div>
+                                    </dl>
+
+                                    <template lwc:if={offer.details.length}>
+                                        <details class="offer-details">
+                                            <summary>Quote details</summary>
+                                            <dl class="quote-fields">
+                                                <template for:each={offer.details} for:item="field">
+                                                    <div key={field.key}><dt>{field.label}</dt><dd>{field.value}</dd></div>
+                                                </template>
+                                            </dl>
+                                        </details>
+                                    </template>
+
+                                    <div class="quote-actions">
+                                        <span class="quote-reference">{offer.quoteNumber}</span>
+                                        <template lwc:if={offer.selectable}>
+                                            <lightning-button label={offer.selectLabel} data-row-key={row.key}
+                                                data-offer-key={offer.key} onclick={handleSelectQuote}
+                                                disabled={offer.selectDisabled}>
+                                            </lightning-button>
+                                        </template>
+                                        <template lwc:else>
+                                            <span class="status-text">Unavailable to apply</span>
+                                        </template>
+                                    </div>
+                                </article>
+                            </template>
+                        </div>
+                    </template>
+                    <template lwc:if={row.noOffers}>
+                        <p class="empty" role="status">No live quotes are available for this item.</p>
+                    </template>
+
+                    <template lwc:if={row.issues.length}>
+                        <ul class="vendor-messages slds-list_dotted" role="status">
+                            <template for:each={row.issues} for:item="issue"><li key={issue}>{issue}</li></template>
+                        </ul>
+                    </template>
+
+                    <template lwc:if={row.selection}>
+                        <div class="selection">
+                            <div class="selection-heading">
+                                <h3 class="section-title">Selected Quote · Application Preview</h3>
+                                <lightning-button label="Clear Selection" variant="base" data-row-key={row.key}
+                                    onclick={handleClearQuote} disabled={row.checkingPrice}>
+                                </lightning-button>
+                            </div>
+                            <p class="selection-source">{row.selection.vendorLabel} · {row.selection.catalog}</p>
+                            <template lwc:if={row.chooseWarranty}>
+                                <lightning-combobox label="Warranty for this quote" value={row.warrantyId}
+                                    options={row.warrantyOptions} data-row-key={row.key} onchange={handleWarranty}
+                                    disabled={row.checkingPrice}>
+                                </lightning-combobox>
+                            </template>
+                            <template lwc:if={row.checkingPrice}>
+                                <p class="status-text" role="status">Verifying the selected price…</p>
+                            </template>
+                            <template lwc:elseif={row.verifiedTotal}>
+                                <dl class="verified" role="status">
+                                    <div><dt>Verified Vendor Total</dt><dd>{row.verifiedTotal}</dd></div>
+                                    <div><dt>Adjusted Rate on Apply</dt><dd>{row.verifiedTotal}</dd></div>
+                                </dl>
+                            </template>
+                            <template lwc:elseif={row.priceError}>
+                                <p class="error" role="status">{row.priceError}</p>
+                                <lightning-button label="Retry Price Check" variant="base" data-row-key={row.key}
+                                    onclick={handleRetryPrice}>
+                                </lightning-button>
+                            </template>
+                        </div>
+                    </template>
+                </template>
+
+                <template lwc:else>
+                    <h3 class="section-title labor-title">ALLDATA Labor Standard Time</h3>
+                    <template lwc:if={row.laborPending}>
+                        <p class="status-text" role="status">Loading ALLDATA results…</p>
+                    </template>
+                    <template lwc:if={row.laborError}>
+                        <p class="error" role="status">{row.laborError}</p>
+                    </template>
+                    <div class="labor-options">
+                        <template lwc:if={row.showVehicleSelect}>
+                            <lightning-combobox label="Vehicle" options={row.vehicleOptions} value={row.vehicleId}
+                                data-row-key={row.key} onchange={handleVehicle} disabled={row.laborPending}>
+                            </lightning-combobox>
+                        </template>
+                        <template lwc:if={row.componentOptions.length}>
+                            <lightning-combobox label="Component" options={row.componentOptions} value={row.componentKey}
+                                data-row-key={row.key} onchange={handleComponent} disabled={row.laborPending}>
+                            </lightning-combobox>
+                        </template>
+                        <template lwc:if={row.laborOptions.length}>
+                            <lightning-combobox label="Operation and Standard Time" options={row.laborOptions}
+                                value={row.laborKey} data-row-key={row.key} onchange={handleLabor}
+                                disabled={row.laborPending}>
+                            </lightning-combobox>
+                        </template>
+                    </div>
+                    <template lwc:if={row.selectedLabor}>
+                        <dl class="labor-amounts">
+                            <div><dt>Adjusted Quantity on apply</dt><dd>{row.selectedLabor.standardTime}</dd></div>
+                            <div><dt>Warranty Time</dt><dd>{row.selectedLabor.warrantyTime}</dd></div>
+                            <div><dt>Skill</dt><dd>{row.selectedLabor.skill}</dd></div>
+                        </dl>
+                    </template>
+                </template>
+            </section>
+        </template>
+    </lightning-modal-body>
+
+    <lightning-modal-footer>
+        <div class="footer">
+            <p>Save Claim Items in the editor after applying your selections.</p>
+            <div class="footer-buttons">
+                <lightning-button label={closeLabel} onclick={handleClose}></lightning-button>
+                <lightning-button label={applyLabel} onclick={handleApply} disabled={applyDisabled}
+                    variant="brand">
+                </lightning-button>
+            </div>
+        </div>
+    </lightning-modal-footer>
+</template>

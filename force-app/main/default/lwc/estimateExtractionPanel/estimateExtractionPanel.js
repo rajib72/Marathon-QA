@@ -7,6 +7,10 @@
  *  - Review: the proposed lines grouped by job, each with its matched coverage level detail
  *    and whether it is covered on this contract's coverage level. The adjuster can untick,
  *    edit, or pick another coverage level detail, then create the Claim Items.
+ *  - MIB-94 (2026-12-15), home warranty Claims: address mismatches (estimate customer vs
+ *    contract holder, estimate job site vs Residence Address) show as a red alert at the top
+ *    of the review and as "Address mismatch" in the list. The Type list comes from the
+ *    result (includes Flat Rate where the org has it).
  * Nothing is written to Claim Items until the adjuster clicks "Create Claim Items".
  */
 import { LightningElement, api, wire } from 'lwc';
@@ -30,10 +34,8 @@ const COVERAGE_CLASS = {
     'Not covered': 'slds-badge slds-theme_error',
     'No match': 'slds-badge slds-theme_warning'
 };
-const TYPE_OPTIONS = ['Part', 'Labor', 'Sublet', 'Towing', 'Rental', 'Inspection', 'Other'].map((v) => ({
-    label: v,
-    value: v
-}));
+// Used for results read before MIB-94's home changes (they carry no detailTypes)
+const DEFAULT_TYPES = ['Part', 'Labor', 'Sublet', 'Towing', 'Rental', 'Inspection', 'Other'];
 const KIND_LABELS = {
     estimate: 'Estimate',
     repair_order: 'Repair order',
@@ -115,6 +117,7 @@ export default class EstimateExtractionPanel extends LightningElement {
         const r = row.result;
         const isQueued = row.status === STATUS.QUEUED;
         const isReady = row.status === STATUS.READY;
+        const hasAddressAlert = isReady && !!r && !!r.addressAlerts && r.addressAlerts.length > 0;
         let summary = '';
         if (isReady && r) {
             const notCovered = r.lines.filter((l) => l.coverageStatus !== 'Covered').length;
@@ -132,7 +135,8 @@ export default class EstimateExtractionPanel extends LightningElement {
             isFailed: row.status === STATUS.FAILED,
             canDismiss: isReady || row.status === STATUS.FAILED,
             statusLabel: isQueued ? 'Reading…' : row.status,
-            summary
+            summary,
+            hasAddressAlert
         };
     }
 
@@ -156,6 +160,10 @@ export default class EstimateExtractionPanel extends LightningElement {
 
     get documentKindLabel() {
         return this.result ? KIND_LABELS[this.result.documentKind] || this.result.documentKind : '';
+    }
+
+    get hasAddressAlerts() {
+        return this.result && this.result.addressAlerts && this.result.addressAlerts.length > 0;
     }
 
     get hasWarnings() {
@@ -191,7 +199,11 @@ export default class EstimateExtractionPanel extends LightningElement {
     }
 
     get typeOptions() {
-        return TYPE_OPTIONS;
+        const types =
+            this.result && this.result.detailTypes && this.result.detailTypes.length
+                ? this.result.detailTypes
+                : DEFAULT_TYPES;
+        return types.map((v) => ({ label: v, value: v }));
     }
 
     /** Lines grouped by job (in the order Claude read them), for the review table. */

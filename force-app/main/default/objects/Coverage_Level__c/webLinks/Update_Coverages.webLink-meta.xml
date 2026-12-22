@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Update_Coverages</fullName>
+    <availability>online</availability>
+    <description>MIB-175: opens the Update CLD Coverage screen flow for the selected coverage levels (passed to the flow&apos;s ids input). Only users with the System Administrator Only permission set can run the flow.</description>
+    <displayType>massActionButton</displayType>
+    <encodingKey>UTF-8</encodingKey>
+    <linkType>url</linkType>
+    <masterLabel>Update Coverages</masterLabel>
+    <openType>replace</openType>
+    <protected>false</protected>
+    <requireRowSelection>false</requireRowSelection>
+    <url>/flow/Screen_Update_CLD_Coverage?retURL=/lightning/o/Coverage_Level__c/list</url>
+</WebLink>
