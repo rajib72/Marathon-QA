@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Google_Place_Id__c</fullName>
+    <description>Stores the Google Places ID for Service Center accounts created or matched via Add Repair Shop.</description>
+    <externalId>true</externalId>
+    <label>Google Place Id</label>
+    <length>255</length>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

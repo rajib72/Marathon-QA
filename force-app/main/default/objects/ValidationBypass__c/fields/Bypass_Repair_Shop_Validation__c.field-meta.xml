@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Bypass_Repair_Shop_Validation__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Temporarily bypasses the Restrict_Repair_Shop_Account_Edit validation rule when Claim.Repair_Shop_Account__c is updated via Add Repair Shop.</description>
+    <label>Bypass Repair Shop Validation</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

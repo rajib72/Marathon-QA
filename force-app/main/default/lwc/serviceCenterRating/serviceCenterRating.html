@@ -1,0 +1,25 @@
+<template>
+    <template lwc:if={isServiceCenter}>
+        <lightning-card title="Service Center Rating" icon-name="standard:account">
+            <div class="slds-p-around_small slds-grid slds-grid_vertical-align-end slds-gutters_small">
+                <div class="slds-col slds-size_8-of-12">
+                    <lightning-combobox
+                        label="Shop Rating"
+                        value={draftRating}
+                        placeholder="Select Rating"
+                        options={ratingOptions}
+                        onchange={handleRatingChange}>
+                    </lightning-combobox>
+                </div>
+                <div class="slds-col slds-size_4-of-12">
+                    <lightning-button
+                        label="Save Rating"
+                        variant="brand"
+                        onclick={handleSave}
+                        disabled={isSaving}>
+                    </lightning-button>
+                </div>
+            </div>
+        </lightning-card>
+    </template>
+</template>

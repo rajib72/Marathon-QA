@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/soap/04/metadata">
+    <fullName>Restrict_Repair_Shop_Account_Edit</fullName>
+    <active>true</active>
+    <description>Restricts all profiles except Management, Data Uploader, and System Administrator from directly editing Repair_Shop_Account__c on Claim outside the Add Repair Shop process.</description>
+    <errorConditionFormula>AND(
+    NOT($Setup.ValidationBypass__c.Bypass_Repair_Shop_Validation__c),
+    OR(
+        AND(ISNEW(), NOT(ISBLANK(Repair_Shop_Account__c))),
+        AND(NOT(ISNEW()), ISCHANGED(Repair_Shop_Account__c))
+    ),
+    $Profile.Name &lt;&gt; &quot;System Administrator&quot;,
+    $Profile.Name &lt;&gt; &quot;Adjuster and CSR Management&quot;,
+    $Profile.Name &lt;&gt; &quot;Finance Management&quot;,
+    $Profile.Name &lt;&gt; &quot;Data Uploader (Super Users)&quot;
+)</errorConditionFormula>
+    <errorDisplayField>Repair_Shop_Account__c</errorDisplayField>
+    <errorMessage>Repair Shop Account can only be populated or modified using the Add Repair Shop process.</errorMessage>
+</ValidationRule>

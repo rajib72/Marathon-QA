@@ -1,161 +1,263 @@
 <template>
-    <div class="slds-p-around_x-small mainComp">
-        <div class="slds-grid">
-            <div class="slds-p-horizontal_x-small slds-col slds-size_10-of-12">
-                <lightning-input label="Service Company Search" type="text" value={serviceCompany} onchange={handleServiceCompanyChange} variant="label-inline"></lightning-input>
+    <div class="slds-p-around_x-small slds-is-relative mainComp">
+        <template lwc:if={isSearching}>
+            <lightning-spinner alternative-text="Loading service centers" size="medium"></lightning-spinner>
+        </template>
+        <div class="slds-p-horizontal_x-small slds-m-bottom_x-small">
+            <div class="slds-grid slds-grid_vertical-align-center">
+                <div class="slds-col slds-no-flex filter-label-col">
+                    <span class="slds-form-element__label slds-p-top_none slds-m-bottom_none slds-m-right_none">
+                        Service Company Search
+                    </span>
+                </div>
+                <div class="slds-col slds-grow slds-m-right_x-small">
+                    <lightning-input
+                        label="Service Company Search"
+                        variant="label-hidden"
+                        type="text"
+                        value={serviceCompany}
+                        onchange={handleServiceCompanyChange}>
+                    </lightning-input>
+                </div>
+                <div class="slds-col slds-no-flex">
+                    <lightning-button
+                        label="Search"
+                        class="search_nearBy_button"
+                        icon-name="utility:search"
+                        onclick={handleSearch}>
+                    </lightning-button>
+                </div>
             </div>
-            <div class="slds-p-top_xx-small slds-col slds-size_2-of-12">
-                <lightning-button label="Search" class="search_nearBy_button" icon-name="utility:search"  onclick={handleSearch}></lightning-button>
-            </div>        
         </div>
-        <!-- Salesforce Service Centers -->
-         
-        <!-- Facility Type Filters -->
-        <div class="slds-p-around_x-small">
-            <lightning-card title="Facility Type">
-                <div class="slds-p-horizontal_small">
-                    <lightning-input
-                        type="checkbox"
-                        label="Preferred Facilities"
-                        checked={showPreferredFacilities}
-                        onchange={handlePreferredChange}>
-                    </lightning-input>
 
-                    <lightning-input
-                        type="checkbox"
-                        label="Known Facilities"
-                        checked={showKnownFacilities}
-                        onchange={handleKnownChange}>
-                    </lightning-input>
+        <!-- Facility Type Filter -->
+        <div class="slds-p-horizontal_x-small slds-m-bottom_small">
+            <div class="slds-grid slds-grid_vertical-align-center">
+                <div class="slds-col slds-no-flex filter-label-col">
+                    <span class="slds-form-element__label slds-p-top_none slds-m-bottom_none slds-m-right_none">
+                        Facility Type
+                    </span>
+                </div>
+                <div class="slds-col slds-size_4-of-12">
+                    <lightning-combobox
+                        name="facilityType"
+                        label="Facility Type"
+                        variant="label-hidden"
+                        value={selectedFacilityType}
+                        options={facilityTypeOptions}
+                        onchange={handleFacilityTypeChange}>
+                    </lightning-combobox>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map -->
+        <div class="slds-p-around_x-small slds-grid">
+            <div class="slds-p-around_x-small slds-col">
+                <div if:true={accountAddressFound}>
+                    <div if:true={mapMarkersHasElements}>
+                        <lightning-map
+                            map-markers={mapMarkers}
+                            list-view="hidden"
+                            zoom-level="11"
+                            center={center}
+                            selected-marker-value={selectedMarkerValue}
+                            onmarkerselect={handleMarkerSelect}>
+                        </lightning-map>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selected Service Center Preview + Rating -->
+        <div if:true={isMarkerSelected} class="slds-p-around_x-small">
+            <lightning-card icon-name="standard:account" title="Selected Service Center">
+                <h3 slot="title">Selected Service Center</h3>
+                <lightning-button
+                    label="Save Selection"
+                    icon-name="utility:check"
+                    variant="brand"
+                    onclick={handleSaveSelection}
+                    disabled={isSavingSelection}
+                    slot="actions">
+                </lightning-button>
+
+                <div class="slds-p-around_small">
+                    <div class="slds-grid slds-wrap slds-gutters_small">
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>Repair Shop Name:</b> {repairShopName}</span>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>Street:</b> {street}</span>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>City:</b> {city}</span>
+                        </div>
+
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>State/Province:</b> {state}</span>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>Postal Code:</b> {postalCode}</span>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>Country:</b> {country}</span>
+                        </div>
+
+                        <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                            <span><b>Phone:</b> {phone}</span>
+                        </div>
+                        <template lwc:if={selectedAccountId}>
+                            <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                                <span><b>Email:</b> {selectedEmail}</span>
+                            </div>
+                            <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                                <span><b>Fax #:</b> {selectedFax}</span>
+                            </div>
+                            <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                                <span>
+                                    <b>Labor Rate:</b>&nbsp;
+                                    <template lwc:if={hasSelectedLaborRate}>
+                                        <lightning-formatted-number
+                                            value={selectedLaborRate}
+                                            format-style="currency">
+                                        </lightning-formatted-number>
+                                    </template>
+                                    <template lwc:else>N/A</template>
+                                </span>
+                            </div>
+                            <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                                <span><b>Rating:</b> {selectedRatingDisplay}</span>
+                            </div>
+                            <template lwc:if={hasSelectedDistance}>
+                                <div class="slds-col slds-size_1-of-3 slds-m-bottom_xx-small">
+                                    <span><b>Distance:</b> {selectedDistanceMiles} mi</span>
+                                </div>
+                            </template>
+                        </template>
+                    </div>
+
+                    <div class="slds-m-top_small slds-p-top_small slds-border_top slds-grid slds-grid_vertical-align-end slds-gutters_small">
+                        <div class="slds-col slds-size_4-of-12">
+                            <lightning-combobox
+                                name="rating"
+                                label="Rate Service Center"
+                                value={draftRating}
+                                placeholder="Select Rating"
+                                options={ratingOptions}
+                                onchange={handleRatingChange}>
+                            </lightning-combobox>
+                        </div>
+                        <template lwc:if={selectedAccountId}>
+                            <div class="slds-col slds-size_3-of-12">
+                                <lightning-button
+                                    label="Save Rating"
+                                    variant="neutral"
+                                    onclick={handleSaveRating}
+                                    disabled={isSavingRating}>
+                                </lightning-button>
+                            </div>
+                        </template>
+                    </div>
                 </div>
             </lightning-card>
         </div>
 
-<div class="slds-p-around_x-small">
-    <lightning-card title="Salesforce Service Centers"
-                    icon-name="standard:account">
-
-        <template lwc:if={serviceCenterAccounts.length}>
-            <div class="slds-p-around_small">
-                <template
-                    for:each={serviceCenterAccounts}
-                    for:item="account">
-
-                    <div key={account.Id}
-                         class="slds-box slds-m-bottom_small">
-
-                        <p>
-                            <strong>{account.Name}</strong>
-                        </p>
-
-                        <p>{account.address}</p>
-
-                        <p>
-                            <strong>Phone:</strong>
-                            {account.Phone}
-                        </p>
-
-                        <p>
-                            <strong>Email:</strong>
-                            {account.Email__c}
-                        </p>
-
-                        <p>
-                            <strong>Fax:</strong>
-                            {account.Repair_Fax__c}
-                        </p>
-
-                        <p>
-                            <strong>Labor Rate:</strong>
-                            <lightning-formatted-number
-                                value={account.Labor_Rate__c}
-                                format-style="currency">
-                            </lightning-formatted-number>
-                        </p>
-
-                      <p>
-    <strong>Preferred:</strong>
-    {account.preferredLabel}
-</p>
-
-<p>
-    <strong>Known Facility:</strong>
-    {account.knownFacilityLabel}
-</p>
-
-                       
-
+        <!-- Salesforce Service Centers List (Sorted by Lowest Labor Rate) -->
+        <div class="slds-p-around_x-small">
+            <lightning-card
+                title="Salesforce Service Centers (Sorted by Lowest Labor Rate)"
+                icon-name="standard:account">
+                <template lwc:if={serviceCenterAccounts.length}>
+                    <div class="slds-p-around_small salesforce-service-centers-list">
+                        <template for:each={serviceCenterAccounts} for:item="account">
+                            <div key={account.Id} class="slds-box slds-m-bottom_small">
+                                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-start">
+                                    <div class="slds-col">
+                                        <p>
+                                            <strong>{account.Name}</strong>
+                                            <template lwc:if={account.distanceLabel}>
+                                                <span class="slds-m-left_x-small slds-text-color_weak">({account.distanceLabel})</span>
+                                            </template>
+                                        </p>
+                                        <p>{account.address}</p>
+                                        <p><strong>Phone:</strong> {account.Phone}</p>
+                                        <p><strong>Email:</strong> {account.email}</p>
+                                        <p><strong>Fax #:</strong> {account.repairFax}</p>
+                                        <p>
+                                            <strong>Labor Rate:</strong>&nbsp;
+                                            <template lwc:if={account.hasLaborRate}>
+                                                <lightning-formatted-number
+                                                    value={account.laborRate}
+                                                    format-style="currency">
+                                                </lightning-formatted-number>
+                                            </template>
+                                            <template lwc:else>N/A</template>
+                                        </p>
+                                        <p><strong>Rating:</strong> {account.ratingLabel}</p>
+                                        <p><strong>Preferred:</strong> {account.preferredLabel}</p>
+                                    </div>
+                                    <div class="slds-col slds-no-flex">
+                                        <lightning-button
+                                            label="Select"
+                                            variant={account.selectButtonVariant}
+                                            data-id={account.Id}
+                                            onclick={handleSelectAccountCard}>
+                                        </lightning-button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
                     </div>
                 </template>
-            </div>
-        </template>
-
-        <template lwc:else>
-            <p class="slds-p-around_small">
-                No Salesforce Service Centers found.
-            </p>
-        </template>
-
-    </lightning-card>
-</div>
-        <div if:true={isMarkerSelected}>
-            <lightning-card  icon-name="standard:account" title="Selected Service Center">
-                <h3 slot="title">Selected Service Center</h3>
-                <div class="slds-p-around_x-small">
-                    <div class="slds-grid">
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b> Repair Shop Name:</b> {repairShopName}</span>
-                        </div>
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b>Street:</b> {street}</span>
-                        </div>
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b>City:</b> {city}</span>
-                        </div>
-                    </div>
-                    <div class="slds-grid"> 
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b>State/Provice:</b> {state}</span>
-                        </div>                               
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b>PostalCode:</b> {postalCode}</span>
-                        </div>
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b>Country:</b> {country}</span>
-                        </div>
-                        <div class="slds-col slds-size_1-of-3">
-                        </div>             
-                    </div>
-                    
-                    <div class="slds-grid"> 
-                        <div class="slds-col slds-size_1-of-3">
-                            <span><b>Phone:</b> {phone}</span>
-                        </div>             
-                    </div>
-                </div>
-                <lightning-button label="Save Selection" icon-name="utility:check" variant="brand" onclick={handleSaveSelection} slot="actions"></lightning-button>
-            </lightning-card>                
+                <template lwc:if={showNoServiceCentersMessage}>
+                    <p class="slds-p-around_small">No Salesforce Service Centers found.</p>
+                </template>
+            </lightning-card>
         </div>
-        <div class ='slds-p-around_x-small slds-grid'>
-            <div class="slds-p-around_x-small slds-col">
-                <div if:true={accountAddressFound}>
-                    <div if:true={mapMarkersHasElements}>
-                        <lightning-map map-markers={mapMarkers}
-                        zoom-level="11"
-                        center={center}
-                        onmarkerselect={handleMarkerSelect}
-                        > </lightning-map>
-                    </div>
-                
-                </div>
-            </div>
 
-        </div>   
-         
-       <div if:false={accountAddressFound}>
-    <lightning-card title="Preferred Service Center">
-        <p>No Address Found</p>
-    </lightning-card>
-</div>
+        <!-- Google Maps Service Centers List -->
+        <template lwc:if={showGoogleServiceCentersCard}>
+            <div class="slds-p-around_x-small">
+                <lightning-card
+                    title="Google Maps Service Centers"
+                    icon-name="utility:checkin">
+                    <template lwc:if={googlePlaceCards.length}>
+                        <div class="slds-p-around_small google-service-centers-list">
+                            <template for:each={googlePlaceCards} for:item="place">
+                                <div key={place.value} class="slds-box slds-m-bottom_small">
+                                    <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-start">
+                                        <div class="slds-col">
+                                            <p><strong>{place.title}</strong></p>
+                                            <p>{place.address}</p>
+                                            <p><strong>Phone:</strong> {place.phone}</p>
+                                        </div>
+                                        <div class="slds-col slds-no-flex">
+                                            <lightning-button
+                                                label="Select"
+                                                variant={place.selectButtonVariant}
+                                                data-marker-value={place.value}
+                                                onclick={handleSelectGoogleMarkerCard}>
+                                            </lightning-button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <template lwc:if={showNoGoogleServiceCentersMessage}>
+                        <p class="slds-p-around_small">No additional Google Maps Service Centers found.</p>
+                    </template>
+                </lightning-card>
+            </div>
+        </template>
+
+        <template lwc:if={showNoAddressCard}>
+            <div class="slds-p-around_x-small">
+                <lightning-card title="Preferred Service Center">
+                    <p class="slds-p-around_small">No Address Found</p>
+                </lightning-card>
+            </div>
+        </template>
     </div>
 </template>
