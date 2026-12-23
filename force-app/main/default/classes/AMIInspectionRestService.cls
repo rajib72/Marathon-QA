@@ -168,7 +168,7 @@ global with sharing class AMIInspectionRestService {
                 );
 
 
-System.debug('### AMI claimNumber received = ' + inspectionRequest.claimNumber);
+// System.debug('### AMI claimNumber received = ' + inspectionRequest.claimNumber);
            
             // Return Response
           
@@ -187,6 +187,7 @@ System.debug('### AMI claimNumber received = ' + inspectionRequest.claimNumber);
 
         } catch (Exception ex) {
 
+            /*
             System.debug(
                 LoggingLevel.ERROR,
                 'AMI Inspection API Error: ' +
@@ -197,6 +198,7 @@ System.debug('### AMI claimNumber received = ' + inspectionRequest.claimNumber);
                 LoggingLevel.ERROR,
                 ex.getStackTraceString()
             );
+            */
 
             sendResponse(
                 response,
@@ -283,10 +285,12 @@ System.debug('### AMI claimNumber received = ' + inspectionRequest.claimNumber);
 
 Claim claimRecord;
 
+/*
 System.debug(
     '### Looking for Claim Number = ' +
     requestData.claimNumber
 );
+*/
 
 List<Claim> claims = [
     SELECT
@@ -297,10 +301,12 @@ List<Claim> claims = [
     LIMIT 1
 ];
 
+/*
 System.debug(
     '### Claim query returned = ' +
     claims.size()
 );
+*/
 
 if (claims.isEmpty()) {
 
@@ -315,6 +321,7 @@ if (claims.isEmpty()) {
 
 claimRecord = claims[0];
 
+/*
 System.debug(
     '### Claim found. Id = ' +
     claimRecord.Id
@@ -324,6 +331,7 @@ System.debug(
     '### Claim found. Name = ' +
     claimRecord.Name
 );
+*/
 
 
 
@@ -334,9 +342,11 @@ System.debug(
      
 
 
+/*
 System.debug(
     '### BEFORE INSPECTION CLAIM ITEM QUERY'
 );
+*/
 
 List<ClaimItem> inspectionItems = [
     SELECT
@@ -357,6 +367,7 @@ List<ClaimItem> inspectionItems = [
     LIMIT 2
 ];
 
+/*
 System.debug(
     '### AFTER INSPECTION CLAIM ITEM QUERY'
 );
@@ -387,6 +398,7 @@ System.debug(
         inspectionItems[0].Payee_Name__c
     );
 }
+*/
 
        
         // No Inspection Claim Item

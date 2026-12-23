@@ -160,7 +160,7 @@ public class VinUtility {
                 ]) {
                     Map<String, Object> fieldValueMap = new Map<String, Object>();
                     for (String fieldName : fieldMap.keySet()) {
-                        if (fieldName.contains('__c') || fieldName == 'Name' || fieldName == 'Id') {
+                        if ((fieldName.contains('__c') || fieldName == 'Name' || fieldName == 'Id') && detail.isSet(fieldName)) {
                             fieldValueMap.put(fieldName, detail.get(fieldName));
                         }
                     }
@@ -204,7 +204,7 @@ public class VinUtility {
                     Map<String, String> valueMap = new Map<String, String>();
                     
                     for (String fieldName : fieldMap.keySet()) {
-                        if (fieldName.contains('__c') || fieldName == 'Name' || fieldName == 'Id') {
+                        if ((fieldName.contains('__c') || fieldName == 'Name' || fieldName == 'Id') && vinClass.isSet(fieldName)) {
                             valueMap.put(fieldName, (String) vinClass.get(fieldName));
                         }
                     }

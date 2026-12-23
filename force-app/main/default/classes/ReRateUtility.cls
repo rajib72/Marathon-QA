@@ -962,6 +962,7 @@ global class ReRateUtility implements Callable {
             whereClauses.add('Insurance_Carrier__c INCLUDES ('+insuranceCarriers+')');
             whereClauses.add('States__c INCLUDES ('+originalStates+')');
             whereClauses.add('Option__c IN ('+optionValues+')');
+            whereClauses.add('Descriptor__c != \'Reserve\'');
             
             // Finalize query
             query += String.join(whereClauses, ' AND ');

@@ -1274,26 +1274,22 @@ public class BREServiceHandlerBulkified {
         options.put('effectiveDate', effectiveDate.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''));
         jsonRequest.put('options', options);
         
-        if (typeOfCall == UtilityClass.IS_EXTERNAL_CALL) {
-            endpointUrl = URL.getOrgDomainUrl().toExternalForm() + '/services/data/v62.0/connect/business-rules/' + brType + '/' + brName;
-        } else {
-            endpointUrl = 'callout:SF_OMNI_API/services/data/v62.0/connect/business-rules/' + brType + '/' + brName;
-        }
-        
         HttpRequest req = new HttpRequest();
-        req.setEndpoint(endpointUrl);
         req.setMethod('POST');
         req.setHeader('Content-Type', 'application/json');
         req.setBody(JSON.serialize(jsonRequest));
-        req.setHeader('Authorization', 'Bearer ' + UserInfo.getSessionId());
+
+        if (typeOfCall == UtilityClass.IS_EXTERNAL_CALL) {
+            endpointUrl = URL.getOrgDomainUrl().toExternalForm() + '/services/data/v62.0/connect/business-rules/' + brType + '/' + brName;
+            req.setHeader('Authorization', 'Bearer ' + UserInfo.getSessionId());
+        } else {
+            endpointUrl = 'callout:SF_OMNI_API/services/data/v62.0/connect/business-rules/' + brType + '/' + brName;
+        }
+
+        req.setEndpoint(endpointUrl);
         
         Http http = new Http();
         HttpResponse res = http.send(req);
-        //Added System.debug to test
-        System.debug(LoggingLevel.ERROR, 'BRE HTTP STATUS: ' + res.getStatusCode());
-        System.debug(LoggingLevel.ERROR, 'BRE HTTP STATUS MESSAGE: ' + res.getStatus());
-        System.debug(LoggingLevel.ERROR, 'BRE HTTP RESPONSE BODY: ' + res.getBody());
-        //--
         
         if (res.getStatus() == 'Created' || res.getStatusCode() == 200 || res.getStatusCode() == 201) {
             return res.getBody();
